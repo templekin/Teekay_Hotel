@@ -1,0 +1,276 @@
+-- Teekay Shortlets
+-- Run once in the Supabase SQL Editor. Application data lives in exactly two tables.
+
+create extension if not exists btree_gist with schema extensions;
+
+create table if not exists public.properties (
+  id uuid primary key default gen_random_uuid(),
+  host_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (char_length(btrim(title)) between 1 and 120),
+  location text not null check (char_length(btrim(location)) between 1 and 160),
+  price_per_night numeric(12, 2) not null check (price_per_night > 0),
+  image_url text,
+  is_listed boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.bookings (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  guest_id uuid not null references auth.users(id) on delete cascade,
+  guest_name text not null check (char_length(btrim(guest_name)) between 1 and 100),
+  check_in date not null,
+  check_out date not null,
+  total_price numeric(14, 2) not null default 0,
+  status text not null default 'Active' check (status in ('Active', 'Cancelled')),
+  created_at timestamptz not null default now(),
+  constraint bookings_dates_valid check (check_out > check_in),
+  constraint bookings_no_date_overlap
+    exclude using gist (
+      property_id with =,
+      daterange(check_in, check_out, '[)') with &&
+    ) where (status = 'Active')
+);
+
+create index if not exists properties_host_id_idx on public.properties(host_id);
+create index if not exists properties_browse_idx on public.properties(is_listed, price_per_night);
+create index if not exists bookings_guest_id_idx on public.bookings(guest_id);
+create index if not exists bookings_property_id_idx on public.bookings(property_id);
+
+-- The role is copied into server-managed app_metadata during signup. Clients cannot
+-- alter app_metadata, so an account cannot promote itself by editing user_metadata.
+create or replace function public.set_shortlet_account_role()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  selected_role text := new.raw_user_meta_data ->> 'role';
+begin
+  if selected_role is null or selected_role not in ('host', 'guest') then
+    raise exception 'Choose either the host or guest role.';
+  end if;
+
+  new.raw_app_meta_data := coalesce(new.raw_app_meta_data, '{}'::jsonb)
+    || jsonb_build_object('role', selected_role);
+  return new;
+end;
+$$;
+
+drop trigger if exists set_shortlet_account_role on auth.users;
+create trigger set_shortlet_account_role
+  before insert on auth.users
+  for each row execute function public.set_shortlet_account_role();
+
+create or replace function public.shortlet_role()
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '');
+$$;
+
+create or replace function public.guest_has_property_booking(target_property uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.bookings b
+    where b.property_id = target_property
+      and b.guest_id = (select auth.uid())
+  );
+$$;
+
+revoke all on function public.guest_has_property_booking(uuid) from public;
+grant execute on function public.guest_has_property_booking(uuid) to anon, authenticated;
+
+create or replace function public.prepare_booking()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  nightly_rate numeric(12, 2);
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is null or new.guest_id <> auth.uid()
+      or public.shortlet_role() <> 'guest' then
+      raise exception 'Only a guest can create their own booking.';
+    end if;
+    if new.status <> 'Active' then
+      raise exception 'New bookings must be active.';
+    end if;
+  else
+    if auth.uid() is null or old.guest_id <> auth.uid()
+      or public.shortlet_role() <> 'guest' then
+      raise exception 'Only the booking guest can update their booking.';
+    end if;
+    if old.status <> 'Active' or new.guest_id <> old.guest_id
+      or new.property_id <> old.property_id
+      or new.guest_name <> old.guest_name
+      or new.created_at <> old.created_at then
+      raise exception 'This booking cannot be changed.';
+    end if;
+    if new.status = 'Cancelled'
+      and (new.check_in <> old.check_in or new.check_out <> old.check_out) then
+      raise exception 'Cancel the booking separately from changing its dates.';
+    end if;
+    if new.status not in ('Active', 'Cancelled') then
+      raise exception 'Invalid booking status.';
+    end if;
+  end if;
+
+  if new.check_in < current_date or new.check_out <= new.check_in then
+    raise exception 'Check-in cannot be in the past and check-out must follow check-in.'
+      using errcode = '23514', constraint = 'bookings_dates_valid';
+  end if;
+  if char_length(btrim(new.guest_name)) not between 1 and 100 then
+    raise exception 'Guest name is required and must be 100 characters or fewer.';
+  end if;
+
+  select p.price_per_night into nightly_rate
+  from public.properties p
+  where p.id = new.property_id
+    and (tg_op = 'UPDATE' or p.is_listed = true);
+  if nightly_rate is null then
+    raise exception 'This property is not available for booking.';
+  end if;
+
+  new.guest_name := btrim(new.guest_name);
+  new.total_price := nightly_rate * (new.check_out - new.check_in);
+  return new;
+end;
+$$;
+
+drop trigger if exists prepare_booking on public.bookings;
+create trigger prepare_booking
+  before insert or update on public.bookings
+  for each row execute function public.prepare_booking();
+
+alter table public.properties enable row level security;
+alter table public.bookings enable row level security;
+
+drop policy if exists "Anyone can browse listed properties" on public.properties;
+create policy "Anyone can browse listed properties"
+  on public.properties for select
+  using (
+    is_listed = true
+    or host_id = (select auth.uid())
+    or (
+      (select public.shortlet_role()) = 'guest'
+      and (select public.guest_has_property_booking(id))
+    )
+  );
+
+drop policy if exists "Hosts can create their own properties" on public.properties;
+create policy "Hosts can create their own properties"
+  on public.properties for insert to authenticated
+  with check (
+    host_id = (select auth.uid())
+    and (select public.shortlet_role()) = 'host'
+  );
+
+drop policy if exists "Hosts can update their own properties" on public.properties;
+create policy "Hosts can update their own properties"
+  on public.properties for update to authenticated
+  using (host_id = (select auth.uid()) and (select public.shortlet_role()) = 'host')
+  with check (host_id = (select auth.uid()) and (select public.shortlet_role()) = 'host');
+
+drop policy if exists "Hosts can delete unlisted properties" on public.properties;
+create policy "Hosts can delete unlisted properties"
+  on public.properties for delete to authenticated
+  using (
+    host_id = (select auth.uid())
+    and (select public.shortlet_role()) = 'host'
+    and is_listed = false
+  );
+
+drop policy if exists "Guests and hosts can read related bookings" on public.bookings;
+create policy "Guests and hosts can read related bookings"
+  on public.bookings for select to authenticated
+  using (
+    guest_id = (select auth.uid())
+    or (
+      (select public.shortlet_role()) = 'host'
+      and exists (
+        select 1 from public.properties p
+        where p.id = property_id and p.host_id = (select auth.uid())
+      )
+    )
+  );
+
+drop policy if exists "Guests can create their own bookings" on public.bookings;
+create policy "Guests can create their own bookings"
+  on public.bookings for insert to authenticated
+  with check (
+    guest_id = (select auth.uid())
+    and (select public.shortlet_role()) = 'guest'
+  );
+
+drop policy if exists "Guests can update their own bookings" on public.bookings;
+create policy "Guests can update their own bookings"
+  on public.bookings for update to authenticated
+  using (
+    guest_id = (select auth.uid())
+    and status = 'Active'
+    and (select public.shortlet_role()) = 'guest'
+  )
+  with check (
+    guest_id = (select auth.uid())
+    and (select public.shortlet_role()) = 'guest'
+  );
+
+grant select on public.properties to anon, authenticated;
+grant insert, update, delete on public.properties to authenticated;
+grant select, insert, update on public.bookings to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('property-images', 'property-images', true, 2097152, array['image/jpeg', 'image/png'])
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Anyone can view property images" on storage.objects;
+create policy "Anyone can view property images"
+  on storage.objects for select
+  using (bucket_id = 'property-images');
+
+drop policy if exists "Hosts can upload their own property images" on storage.objects;
+create policy "Hosts can upload their own property images"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'property-images'
+    and (select public.shortlet_role()) = 'host'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "Hosts can change their own property images" on storage.objects;
+create policy "Hosts can change their own property images"
+  on storage.objects for update to authenticated
+  using (
+    bucket_id = 'property-images'
+    and (select public.shortlet_role()) = 'host'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'property-images'
+    and (select public.shortlet_role()) = 'host'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "Hosts can delete their own property images" on storage.objects;
+create policy "Hosts can delete their own property images"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'property-images'
+    and (select public.shortlet_role()) = 'host'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );

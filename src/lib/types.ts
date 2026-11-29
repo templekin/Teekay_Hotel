@@ -1,0 +1,61 @@
+export type UserRole = 'host' | 'guest'
+export type BookingStatus = 'Active' | 'Cancelled'
+
+export interface Property {
+  id: string
+  host_id: string
+  title: string
+  location: string
+  price_per_night: number
+  image_url: string | null
+  is_listed: boolean
+  created_at: string
+}
+
+export interface Booking {
+  id: string
+  property_id: string
+  guest_id: string
+  guest_name: string
+  check_in: string
+  check_out: string
+  total_price: number
+  status: BookingStatus
+  created_at: string
+  property?: Pick<Property, 'id' | 'title' | 'location' | 'image_url' | 'price_per_night' | 'host_id'>
+}
+
+export interface PropertyInput {
+  title: string
+  location: string
+  price_per_night: number
+  image_url: string | null
+  is_listed: boolean
+}
+
+export function formatPrice(amount: number): string {
+  return new Intl.NumberFormat('en-NG', {
+    style: 'currency',
+    currency: 'NGN',
+    maximumFractionDigits: 2,
+  }).format(amount)
+}
+
+export function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    if (error.message.includes('bookings_no_date_overlap')) {
+      return 'Those dates are already booked. Please choose another stay.'
+    }
+    if (error.message.includes('bookings_dates_valid')) {
+      return 'Check-out must be after check-in, and check-in cannot be in the past.'
+    }
+    if (error.message.includes('properties_price_positive')) {
+      return 'Please enter a nightly price greater than zero.'
+    }
+    if (error.message.includes('row-level security')) {
+      return 'You do not have permission to make that change.'
+    }
+    return error.message
+  }
+  return 'Something went wrong. Please try again.'
+}
