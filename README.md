@@ -11,7 +11,7 @@ A shortlet marketplace built with React, TypeScript, Vite, and Supabase. Guests 
 5. In **Authentication → URL Configuration**, set the local URL to `http://localhost:5173` (and add your deployed URL when deploying). Configure email confirmation to match your needs.
 6. Run `npm install`, then `npm run dev`.
 
-`npm run build` performs the strict TypeScript check and creates the production site in `dist/`. Deploy `dist/` to a static host and configure its fallback to `index.html` for client-side routes.
+`npm test` runs the automated booking-date, price, and upload-validation tests. `npm run build` performs the strict TypeScript check and creates the production site in `dist/`. Deploy `dist/` to a static host and configure its fallback to `index.html` for client-side routes.
 
 ## The five screens
 

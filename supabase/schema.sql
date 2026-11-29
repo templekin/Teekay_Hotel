@@ -6,9 +6,9 @@ create extension if not exists btree_gist with schema extensions;
 create table if not exists public.properties (
   id uuid primary key default gen_random_uuid(),
   host_id uuid not null references auth.users(id) on delete cascade,
-  title text not null check (char_length(btrim(title)) between 1 and 120),
-  location text not null check (char_length(btrim(location)) between 1 and 160),
-  price_per_night numeric(12, 2) not null check (price_per_night > 0),
+  title text not null constraint properties_title_valid check (char_length(btrim(title)) between 1 and 120),
+  location text not null constraint properties_location_valid check (char_length(btrim(location)) between 1 and 160),
+  price_per_night numeric(12, 2) not null constraint properties_price_positive check (price_per_night > 0),
   image_url text,
   is_listed boolean not null default true,
   created_at timestamptz not null default now()
@@ -127,6 +127,11 @@ begin
     end if;
   end if;
 
+  if tg_op = 'UPDATE' and new.status = 'Cancelled' then
+    new.total_price := old.total_price;
+    return new;
+  end if;
+
   if new.check_in < current_date or new.check_out <= new.check_in then
     raise exception 'Check-in cannot be in the past and check-out must follow check-in.'
       using errcode = '23514', constraint = 'bookings_dates_valid';
@@ -211,6 +216,7 @@ create policy "Guests can create their own bookings"
   on public.bookings for insert to authenticated
   with check (
     guest_id = (select auth.uid())
+    and status = 'Active'
     and (select public.shortlet_role()) = 'guest'
   );
 
@@ -224,6 +230,7 @@ create policy "Guests can update their own bookings"
   )
   with check (
     guest_id = (select auth.uid())
+    and status in ('Active', 'Cancelled')
     and (select public.shortlet_role()) = 'guest'
   );
 

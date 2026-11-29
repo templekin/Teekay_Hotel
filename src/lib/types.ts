@@ -42,20 +42,21 @@ export function formatPrice(amount: number): string {
 }
 
 export function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    if (error.message.includes('bookings_no_date_overlap')) {
-      return 'Those dates are already booked. Please choose another stay.'
-    }
-    if (error.message.includes('bookings_dates_valid')) {
-      return 'Check-out must be after check-in, and check-in cannot be in the past.'
-    }
-    if (error.message.includes('properties_price_positive')) {
-      return 'Please enter a nightly price greater than zero.'
-    }
-    if (error.message.includes('row-level security')) {
-      return 'You do not have permission to make that change.'
-    }
-    return error.message
-  }
-  return 'Something went wrong. Please try again.'
+  const message = error instanceof Error
+    ? error.message
+    : typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+      ? error.message
+      : ''
+  const constraint = typeof error === 'object' && error !== null && 'constraint' in error && typeof error.constraint === 'string'
+    ? error.constraint
+    : ''
+  const details = `${message} ${constraint}`
+
+  if (details.includes('bookings_no_date_overlap')) return 'Those dates are already booked. Please choose another stay.'
+  if (details.includes('bookings_dates_valid')) return 'Check-out must be after check-in, and check-in cannot be in the past.'
+  if (details.includes('properties_price_positive')) return 'Please enter a nightly price greater than zero.'
+  if (details.includes('properties_title_valid')) return 'Property title is required and must be 120 characters or fewer.'
+  if (details.includes('properties_location_valid')) return 'Property location is required and must be 160 characters or fewer.'
+  if (details.includes('row-level security')) return 'You do not have permission to make that change.'
+  return message || 'Something went wrong. Please try again.'
 }

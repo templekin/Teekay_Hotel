@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { validatePropertyImage } from './bookingRules'
 import type { Booking, Property, PropertyInput } from './types'
 
 export async function listProperties(location: string, maxPrice: number | null) {
@@ -37,8 +38,8 @@ export async function removeProperty(id: string, hostId: string) {
 }
 
 export async function uploadPropertyImage(file: File, hostId: string) {
-  if (!['image/jpeg', 'image/png'].includes(file.type)) throw new Error('Choose a JPG or PNG image.')
-  if (file.size > 2 * 1024 * 1024) throw new Error('Images must be 2 MB or smaller.')
+  const validationError = validatePropertyImage(file)
+  if (validationError) throw new Error(validationError)
   const extension = file.type === 'image/png' ? 'png' : 'jpg'
   const path = `${hostId}/${crypto.randomUUID()}.${extension}`
   const { error } = await supabase.storage.from('property-images').upload(path, file, { contentType: file.type, upsert: false })

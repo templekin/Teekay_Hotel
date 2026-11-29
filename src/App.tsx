@@ -5,6 +5,7 @@ import { Layout } from './components/Layout'
 import { useAuth } from './lib/auth'
 import { cancelBooking, createBooking, getProperty, guestBookings, hostBookings, hostProperties, listProperties, removeProperty, saveProperty, updateBookingDates, uploadPropertyImage } from './lib/data'
 import { formatPrice, getErrorMessage, type Booking, type Property, type UserRole } from './lib/types'
+import { calculateTotal, localDateString, nightsBetween, validateBookingDates, validatePropertyImage } from './lib/bookingRules'
 import { supabase } from './lib/supabase'
 
 function Notice({ children, kind = 'error', onClose }: { children: ReactNode; kind?: 'error' | 'success'; onClose?: () => void }) {
@@ -103,7 +104,7 @@ function PropertyPage() {
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState<{ text: string; kind: 'success' | 'error' } | null>(null)
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDateString()
 
   useEffect(() => {
     setLoading(true)
@@ -112,16 +113,16 @@ function PropertyPage() {
 
   const nights = useMemo(() => {
     if (!checkIn || !checkOut) return 0
-    const count = (new Date(`${checkOut}T00:00:00`).getTime() - new Date(`${checkIn}T00:00:00`).getTime()) / 86400000
-    return count > 0 ? count : 0
+    return nightsBetween(checkIn, checkOut)
   }, [checkIn, checkOut])
 
   async function book(event: FormEvent) {
     event.preventDefault()
     if (!user) { navigate('/account'); return }
     if (role !== 'guest') { setNotice({ text: 'Host accounts cannot book stays. Sign in with a guest account to continue.', kind: 'error' }); return }
-    if (!property || !guestName.trim() || !checkIn || !checkOut || checkOut <= checkIn || checkIn < today) {
-      setNotice({ text: 'Add your name and valid dates. Check-out must be after check-in and check-in cannot be in the past.', kind: 'error' })
+    const dateError = validateBookingDates(checkIn, checkOut, today)
+    if (!property || !guestName.trim() || dateError) {
+      setNotice({ text: dateError ?? 'Enter the name for your booking.', kind: 'error' })
       return
     }
     setBusy(true)
@@ -150,7 +151,7 @@ function PropertyPage() {
         <form className="booking-form" onSubmit={book}>
           <label className="form-field"><span>YOUR NAME</span><input required value={guestName} onChange={e => setGuestName(e.target.value)} placeholder="The name on your booking" maxLength={100} /></label>
           <div className="date-fields"><label className="form-field"><span>CHECK IN</span><input type="date" min={today} required value={checkIn} onChange={e => setCheckIn(e.target.value)} /></label><label className="form-field"><span>CHECK OUT</span><input type="date" min={checkIn || today} required value={checkOut} onChange={e => setCheckOut(e.target.value)} /></label></div>
-          {nights > 0 && <div className="total-row"><span>{formatPrice(property.price_per_night)} × {nights} {nights === 1 ? 'night' : 'nights'}</span><strong>{formatPrice(property.price_per_night * nights)}</strong></div>}
+          {nights > 0 && <div className="total-row"><span>{formatPrice(property.price_per_night)} × {nights} {nights === 1 ? 'night' : 'nights'}</span><strong>{formatPrice(calculateTotal(property.price_per_night, nights))}</strong></div>}
           <button className="button button-dark button-full" disabled={busy}>{busy ? 'Booking your stay…' : user ? 'Book this stay' : 'Sign in to book'} <ArrowRight size={17} /></button>
           <p className="no-charge-note"><Check size={13} /> No charge until your dates are confirmed</p>
         </form>
@@ -213,6 +214,7 @@ function PropertyFormPage() {
   const [loading, setLoading] = useState(editing)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const imagePreviewUrl = useMemo(() => imageFile ? URL.createObjectURL(imageFile) : imageUrl, [imageFile, imageUrl])
 
   useEffect(() => {
     if (!id) return
@@ -222,6 +224,11 @@ function PropertyFormPage() {
     }).catch(e => setError(getErrorMessage(e))).finally(() => setLoading(false))
   }, [id, user?.id])
 
+  useEffect(() => {
+    if (!imageFile || !imagePreviewUrl) return
+    return () => URL.revokeObjectURL(imagePreviewUrl)
+  }, [imageFile, imagePreviewUrl])
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     setError('')
@@ -229,7 +236,10 @@ function PropertyFormPage() {
     if (!title.trim() || !location.trim()) { setError('Title and location are required.'); return }
     if (!Number.isFinite(numericPrice) || numericPrice <= 0) { setError('Nightly price must be greater than zero.'); return }
     if (!imageFile && !imageUrl) { setError('Add a JPG or PNG photo (up to 2 MB) for your stay.'); return }
-    if (imageFile && (imageFile.size > 2 * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(imageFile.type))) { setError('Choose a JPG or PNG image up to 2 MB.'); return }
+    if (imageFile) {
+      const imageError = validatePropertyImage(imageFile)
+      if (imageError) { setError(imageError); return }
+    }
     setBusy(true)
     try {
       const url = imageFile ? await uploadPropertyImage(imageFile, user!.id) : imageUrl
@@ -251,7 +261,7 @@ function PropertyFormPage() {
         <label className="form-field"><span>LOCATION</span><div className="input-with-icon"><MapPin size={16} /><input required maxLength={160} value={location} onChange={e => setLocation(e.target.value)} placeholder="City, neighbourhood or area" /></div></label>
         <label className="form-field"><span>PRICE PER NIGHT (₦)</span><div className="input-with-icon price-edit-icon"><span>₦</span><input type="number" min="1" step="0.01" required value={price} onChange={e => setPrice(e.target.value)} placeholder="0.00" /></div></label>
         <label className={`upload-zone ${imageFile || imageUrl ? 'has-image' : ''}`}>
-          {imageFile ? <img src={URL.createObjectURL(imageFile)} alt="Selected property preview" /> : imageUrl ? <img src={imageUrl} alt="Current property" /> : <><span className="upload-icon"><Upload size={19} /></span><strong>Drop a lovely photo here</strong><span>JPG or PNG · up to 2 MB</span></>}
+          {imagePreviewUrl ? <img src={imagePreviewUrl} alt={imageFile ? 'Selected property preview' : 'Current property'} /> : <><span className="upload-icon"><Upload size={19} /></span><strong>Drop a lovely photo here</strong><span>JPG or PNG · up to 2 MB</span></>}
           <input type="file" accept="image/jpeg,image/png" onChange={e => { const selected = e.target.files?.[0] ?? null; setImageFile(selected); if (selected && (selected.size > 2 * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(selected.type))) setError('Choose a JPG or PNG image up to 2 MB.') }} />
           {(imageFile || imageUrl) && <span className="replace-image">Change photo <Upload size={14} /></span>}
         </label>
@@ -278,7 +288,7 @@ function AccountPage() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editCheckIn, setEditCheckIn] = useState('')
   const [editCheckOut, setEditCheckOut] = useState('')
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDateString()
 
   async function loadBookings() {
     if (!user || !role) return
@@ -309,8 +319,9 @@ function AccountPage() {
   }
 
   async function changeDates(booking: Booking) {
-    if (!user || !editCheckIn || !editCheckOut || editCheckIn < today || editCheckOut <= editCheckIn) {
-      setNotice({ text: 'Choose valid dates. Check-out must be after check-in and check-in cannot be in the past.', kind: 'error' })
+    const dateError = validateBookingDates(editCheckIn, editCheckOut, today)
+    if (!user || dateError) {
+      setNotice({ text: dateError ?? 'Sign in again before changing your booking dates.', kind: 'error' })
       return
     }
     try { await updateBookingDates(booking.id, user.id, editCheckIn, editCheckOut); setEditingId(null); setNotice({ text: 'Your dates have been updated.', kind: 'success' }); await loadBookings() }
