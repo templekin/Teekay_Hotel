@@ -1,7 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
-  <rect width="40" height="40" rx="11" fill="#566a50"/>
-  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
-    <path d="M7 33V18a13 13 0 0 1 26 0v15"/>
-    <path d="M12 18h14m-7 0v15m5-9 7-5m-7 5 7 5"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="badge" x1="5" y1="3" x2="43" y2="45" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F28355"/>
+      <stop offset=".52" stop-color="#E85F43"/>
+      <stop offset="1" stop-color="#C94748"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="14" fill="url(#badge)"/>
+  <path d="M8 37V22a16 16 0 0 1 32 0v15" fill="none" stroke="#FFF9ED" stroke-linecap="round" stroke-width="3"/>
+  <path d="M24 7v2M14 12l1.5 1.5m17-1.5L31 13" fill="none" stroke="#FFD36A" stroke-linecap="round" stroke-width="2"/>
+  <circle cx="24" cy="18" r="3.5" fill="#FFD36A"/>
+  <path d="M13 24h12m-6 0v13m8-12v12m0-6.5 7-5m-7 5 7 6.5" fill="none" stroke="#FFF9ED" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8"/>
 </svg>
