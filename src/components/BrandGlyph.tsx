@@ -7,32 +7,30 @@ export function BrandGlyph({ size = 20, inverse = false }: { size?: number; inve
     <svg
       aria-hidden="true"
       width={size}
-      height={size * 1.2}
-      viewBox="0 0 40 48"
+      height={size * 1.12}
+      viewBox="0 0 56 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
       <path
-        d="M20 1.8C9.95 1.8 1.8 9.95 1.8 20c0 12.25 18.2 26.2 18.2 26.2S38.2 32.25 38.2 20C38.2 9.95 30.05 1.8 20 1.8Z"
-        stroke={primary}
+        d="M6 26.5 19.5 12h26l5 5.3v14.2h-7.3v17H12.8v-17H6v-5Z"
         fill={primary}
       />
       <path
-        d="M7.4 23.8 20 13.2l12.6 10.6v14.1H7.4V23.8Z"
+        d="M11 27.1 22 15.4h21l4.3 4.5v7.2H11Z"
         fill={cutout}
-        stroke="none"
-        strokeLinejoin="round"
       />
       <path
-        d="M24.7 18v-6.2h4.7v10M10 26h4.8v4.8H10zm10 0h4.8v4.8H20z"
+        d="M14.5 34h7v7h-7zm12 0h7v7h-7z"
         fill={accent}
-        stroke="none"
       />
-      <path d="M16 37.9v-8.2a4 4 0 0 1 8 0v8.2" fill={primary} stroke="none" />
-      <path d="M16 34.2h8" stroke={cutout} strokeWidth="1.15" />
-      <path d="M10 28.4h4.8m-2.4-2.4v4.8m7.6-2.4h4.8m-2.4-2.4v4.8" stroke={primary} strokeWidth=".85" />
-      <path d="M6.3 24.8 20 13.1l13.7 11.7M7.4 23.8h25.2" stroke={primary} strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="20" cy="8.3" r="1.7" fill={accent} />
+      <path d="M19 48.5V37a6.5 6.5 0 0 1 13 0v11.5" fill={cutout} />
+      <path d="M19 42h13" stroke={accent} strokeWidth="1.8" />
+      <path d="M40.5 23v6.2" stroke={primary} strokeWidth="2" strokeLinecap="round" />
+      <path d="M8 28h39" stroke={accent} strokeWidth="1.5" />
+      <path d="M8 28v3.5m39-3.5v3.5" stroke={primary} strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M25.5 51v5.5m0 0h8m-8 0v4h5" stroke={primary} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="25.5" cy="51" r="3" fill={accent} />
     </svg>
   )
 }
