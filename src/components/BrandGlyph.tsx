@@ -12,17 +12,15 @@ export function BrandGlyph({ size = 20, inverse = false }: { size?: number; inve
       xmlns="http://www.w3.org/2000/svg"
     >
       <path
-        d="M6 7.5h20M16 7.5v17.8"
+        d="M13 5.5H9A3.5 3.5 0 0 0 5.5 9v4m13-7.5h4A3.5 3.5 0 0 1 26 9v4m0 6v4a3.5 3.5 0 0 1-3.5 3.5h-4m-5 0H9A3.5 3.5 0 0 1 5.5 23v-4"
         stroke={primary}
-        strokeWidth="3.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="m16 17 9-7.5M16 17l9 8.3"
-        stroke={accent}
-        strokeWidth="3.2"
+        strokeWidth="2.8"
         strokeLinecap="round"
         strokeLinejoin="round"
+      />
+      <path
+        d="m16 12.2 3.8 3.8-3.8 3.8-3.8-3.8 3.8-3.8Z"
+        fill={accent}
       />
     </svg>
   )

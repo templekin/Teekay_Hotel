@@ -29,12 +29,14 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
 .app-shell main { flex: 1; }
 .site-header { height: 78px; display: flex; align-items: center; padding: 0 max(calc((100vw - 1200px) / 2), 5.5vw); border-bottom: 1px solid rgba(43,48,38,.08); background: rgba(248,247,244,.94); position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px); }
-.brand { display: inline-flex; gap: 11px; align-items: center; white-space: nowrap; }
-.brand-mark { width: 42px; height: 42px; flex: 0 0 auto; border: 1px solid rgba(255,255,255,.4); border-radius: 13px; display: grid; place-items: center; color: white; background: var(--green); box-shadow: 0 4px 11px rgba(51,72,51,.18), inset 0 1px 0 rgba(255,255,255,.16); }
+.brand { display: inline-flex; gap: 7px; align-items: center; white-space: nowrap; }
+.brand-mark { width: 31px; height: 31px; flex: 0 0 auto; display: grid; place-items: center; }
 .brand-mark svg { display: block; overflow: visible; }
-.brand-copy { display: grid; gap: 1px; }
-.brand-name { color: #28352d; font: 800 19.8px/.98 var(--serif); letter-spacing: -.65px; }
-.brand-light { color: #87897f; font: 800 8.8px/1.2 "DM Sans", sans-serif; letter-spacing: 2.05px; }
+.brand-copy { display: grid; gap: 3px; }
+.brand-name { display: block; color: var(--green-dark); font: 800 23px/.84 "DM Sans", sans-serif; letter-spacing: -1.45px; }
+.brand-tee { color: var(--green-dark); }
+.brand-kay { color: var(--green); }
+.brand-light { color: #777e72; font: 700 7.8px/1.2 "DM Sans", sans-serif; letter-spacing: 2.15px; }
 .main-nav { display: flex; align-items: center; gap: 34px; margin: 0 auto; padding-left: 92px; }
 .main-nav a, .sign-in-link { color: #777a71; font-size: 14.3px; font-weight: 600; transition: color .18s ease; }
 .main-nav a:hover, .main-nav a.active, .sign-in-link:hover { color: var(--green-dark); }
@@ -104,9 +106,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .host-cta p { margin: 0; color: #818378; font-size: 12.1px; }
 .host-cta .button { margin-right: 14px; }
 .site-footer { min-height: 78px; padding: 15px max(calc((100vw - 1200px) / 2), 5.5vw); display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #ebe9e3; color: #95968f; font-size: 9.9px; }
-.footer-brand .brand-mark { width: 34px; height: 34px; border-radius: 11px; }
-.footer-brand .brand-name { font-size: 16.5px; }
-.footer-brand .brand-light { font-size: 7.7px; letter-spacing: 1.7px; }
+.footer-brand .brand-mark { width: 27px; height: 27px; }
+.footer-brand .brand-name { font-size: 19px; }
+.footer-brand .brand-light { font-size: 7px; letter-spacing: 1.8px; }
 .eyebrow > svg { flex: 0 0 auto; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .detail-image-label > svg { flex: 0 0 auto; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .summary-art > svg { flex: 0 0 auto; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -280,10 +282,10 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .auth-page { min-height: 640px; display: grid; grid-template-columns: .93fr 1.07fr; padding-top: 35px; padding-bottom: 50px; }
 .auth-story { position: relative; min-height: 565px; display: flex; flex-direction: column; padding: 28px 40px; overflow: hidden; border-radius: 10px 0 0 10px; color: white; background: #465840; }
 .auth-story::after { position: absolute; right: -80px; bottom: 38px; width: 300px; height: 300px; border: 1px solid rgba(255,255,255,.11); border-radius: 50%; box-shadow: 0 0 0 32px rgba(255,255,255,.025), 0 0 0 65px rgba(255,255,255,.023), 0 0 0 99px rgba(255,255,255,.019); content: ""; }
-.auth-story-mark { display: flex; align-items: center; gap: 11px; }
-.auth-story-mark .brand-mark { border-color: rgba(255,255,255,.3); }
-.auth-story-mark .brand-name { color: #fffaf0; font-size: 20.9px; }
-.auth-story-mark .brand-light { color: #c4cfb9; }
+.auth-story-mark { display: flex; align-items: center; gap: 7px; }
+.auth-story-mark .brand-name, .auth-story-mark .brand-tee { color: #fff; }
+.auth-story-mark .brand-kay, .auth-story-mark .brand-light { color: #c4cfb9; }
+.auth-story-mark .brand-name { font-size: 24px; }
 .auth-story-copy { z-index: 1; margin: auto 0; }
 .auth-story-copy .eyebrow { color: #ccd5c4; }
 .auth-story h1 { margin: 17px 0; color: white; font-size: 58.3px; letter-spacing: -2.6px; }

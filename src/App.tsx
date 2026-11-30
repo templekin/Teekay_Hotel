@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams 
 import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Heart, MapPin, Search, SlidersHorizontal, Upload, Users, X } from 'lucide-react'
 import { Layout } from './components/Layout'
 import { BrandGlyph } from './components/BrandGlyph'
+import { BrandLockup } from './components/BrandLockup'
 import { useAuth } from './lib/auth'
 import { cancelBooking, createBooking, getBookings, getProperty, hostProperties, listProperties, removeProperty, saveProperty, updateBookingDates, uploadPropertyImage } from './lib/data'
 import { formatPrice, getErrorMessage, type Booking, type Property, type UserRole } from './lib/types'
@@ -371,7 +372,7 @@ function AccountPage() {
   </div>
 
   return <div className="page-wrap auth-page">
-    <section className="auth-story"><div className="auth-story-mark"><span className="brand-mark"><BrandGlyph size={32} inverse /></span><span className="brand-copy"><span className="brand-name">Teekay</span><em className="brand-light">SHORTLETS</em></span></div><div className="auth-story-copy"><span className="eyebrow"><BrandGlyph size={15} /> GOOD TO HAVE YOU</span><h1>Come on in.<br /><em>Stay awhile.</em></h1><p>For finding a little place to land, or sharing one of your own.</p></div><div className="auth-story-bottom"><span>THOUGHTFUL STAYS, WHEREVER YOU’RE HEADED.</span><span><BrandGlyph size={24} inverse /></span></div></section>
+    <section className="auth-story"><div className="auth-story-mark"><BrandLockup inverse /></div><div className="auth-story-copy"><span className="eyebrow"><BrandGlyph size={15} /> GOOD TO HAVE YOU</span><h1>Come on in.<br /><em>Stay awhile.</em></h1><p>For finding a little place to land, or sharing one of your own.</p></div><div className="auth-story-bottom"><span>THOUGHTFUL STAYS, WHEREVER YOU’RE HEADED.</span><span><BrandGlyph size={24} inverse /></span></div></section>
     <section className="auth-main"><form className="auth-card" onSubmit={authenticate}>
       <div className="auth-tabs"><button type="button" className={mode === 'signin' ? 'is-selected' : ''} onClick={() => { setMode('signin'); setNotice(null) }}>Sign in</button><button type="button" className={mode === 'signup' ? 'is-selected' : ''} onClick={() => { setMode('signup'); setNotice(null) }}>Create account</button></div>
       <div className="auth-heading"><span className="eyebrow">{mode === 'signin' ? 'YOUR LITTLE CORNER OF THE WORLD' : 'LET THE GOOD DAYS BEGIN'}</span><h2>{mode === 'signin' ? 'Welcome back.' : 'Let’s get to know you.'}</h2><p>{mode === 'signin' ? 'Pick up right where you left off.' : 'A couple of details and you’re in.'}</p></div>

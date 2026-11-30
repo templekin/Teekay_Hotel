@@ -2,7 +2,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { ArrowUpRight, LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../lib/auth'
-import { BrandGlyph } from './BrandGlyph'
+import { BrandLockup } from './BrandLockup'
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, role, signOut } = useAuth()
@@ -19,8 +19,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="app-shell">
       <header className="site-header">
         <Link className="brand" to="/" aria-label="Teekay Shortlets home">
-          <span className="brand-mark"><BrandGlyph size={32} inverse /></span>
-          <span className="brand-copy"><span className="brand-name">Teekay</span><span className="brand-light">SHORTLETS</span></span>
+          <BrandLockup />
         </Link>
         <button className="mobile-menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? 'Close menu' : 'Open menu'}>
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
@@ -41,7 +40,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </header>
       <main>{children}</main>
       <footer className="site-footer">
-        <Link className="brand footer-brand" to="/"><span className="brand-mark"><BrandGlyph size={27} inverse /></span><span className="brand-copy"><span className="brand-name">Teekay</span><span className="brand-light">SHORTLETS</span></span></Link>
+        <Link className="brand footer-brand" to="/"><BrandLockup /></Link>
         <span>Find a place that feels like yours.</span>
         <span>Thoughtful stays, wherever you’re headed.</span>
       </footer>
