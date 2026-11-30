@@ -20,6 +20,8 @@ export function BrandGlyph({ size = 20, inverse = false }: { size?: number; inve
         d="M11 27.1 22 15.4h21l4.3 4.5v7.2H11Z"
         fill={cutout}
       />
+      <rect x="20" y="18.2" width="18" height="8.2" rx="2.2" fill={accent} />
+      <text x="29" y="24.8" fill={primary} fontFamily="Arial, sans-serif" fontSize="7.5" fontWeight="800" letterSpacing=".35" textAnchor="middle">TK</text>
       <path
         d="M14.5 34h7v7h-7zm12 0h7v7h-7z"
         fill={accent}
