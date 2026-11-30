@@ -19,7 +19,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="app-shell">
       <header className="site-header">
         <Link className="brand" to="/" aria-label="Teekay Shortlets home">
-          <span className="brand-mark"><BrandGlyph size={30} /></span>
+          <span className="brand-mark"><BrandGlyph size={32} inverse /></span>
           <span className="brand-copy"><span className="brand-name">Teekay</span><span className="brand-light">SHORTLETS</span></span>
         </Link>
         <button className="mobile-menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? 'Close menu' : 'Open menu'}>
@@ -41,7 +41,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </header>
       <main>{children}</main>
       <footer className="site-footer">
-        <Link className="brand footer-brand" to="/"><span className="brand-mark"><BrandGlyph size={24} /></span><span className="brand-copy"><span className="brand-name">Teekay</span><span className="brand-light">SHORTLETS</span></span></Link>
+        <Link className="brand footer-brand" to="/"><span className="brand-mark"><BrandGlyph size={27} inverse /></span><span className="brand-copy"><span className="brand-name">Teekay</span><span className="brand-light">SHORTLETS</span></span></Link>
         <span>Find a place that feels like yours.</span>
         <span>Thoughtful stays, wherever you’re headed.</span>
       </footer>

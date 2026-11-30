@@ -1,4 +1,7 @@
-export function BrandGlyph({ size = 20 }: { size?: number }) {
+export function BrandGlyph({ size = 20, inverse = false }: { size?: number; inverse?: boolean }) {
+  const primary = inverse ? '#F8F7F4' : '#566A50'
+  const accent = inverse ? '#C4CFB9' : '#819476'
+
   return (
     <svg
       aria-hidden="true"
@@ -8,10 +11,18 @@ export function BrandGlyph({ size = 20 }: { size?: number }) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <path d="M5 28V15a11 11 0 0 1 22 0v13" stroke="#FFF9ED" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M16 1.8v2.1M7.4 6.1l1.5 1.5m15.7-1.5-1.5 1.5" stroke="#FFD36A" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="16" cy="12" r="3" fill="#FFD36A" />
-      <path d="M9.5 17h9m-4.5 0v11m6-10v10m0-5.5 6-4.5m-6 4.5 6 5.5" stroke="#FFF9ED" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M4 29V16a12 12 0 0 1 24 0v13H4Zm4 0V16a8 8 0 0 1 16 0v13H8Z"
+        fill={primary}
+        fillRule="evenodd"
+      />
+      <path
+        d="M10 16h12m-6 0v11m4-8v8m0-4 4-4m-4 4 4 4"
+        stroke={accent}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   )
 }

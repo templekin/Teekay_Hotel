@@ -12,7 +12,6 @@
   --muted: #85877f;
   --green: #566a50;
   --green-dark: #334833;
-  --brand-coral: #e85f43;
   --cream: #f8f7f4;
   --line: #e9e7e0;
   --serif: "Manrope", sans-serif;
@@ -31,11 +30,11 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .app-shell main { flex: 1; }
 .site-header { height: 78px; display: flex; align-items: center; padding: 0 max(calc((100vw - 1200px) / 2), 5.5vw); border-bottom: 1px solid rgba(43,48,38,.08); background: rgba(248,247,244,.94); position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px); }
 .brand { display: inline-flex; gap: 11px; align-items: center; white-space: nowrap; }
-.brand-mark { width: 42px; height: 42px; flex: 0 0 auto; border: 1px solid rgba(255,255,255,.55); border-radius: 13px; display: grid; place-items: center; color: white; background: linear-gradient(145deg, #f28355 0%, var(--brand-coral) 48%, #c94748 100%); box-shadow: 0 4px 11px rgba(190,75,56,.23), inset 0 1px 0 rgba(255,255,255,.3); }
+.brand-mark { width: 42px; height: 42px; flex: 0 0 auto; border: 1px solid rgba(255,255,255,.4); border-radius: 13px; display: grid; place-items: center; color: white; background: var(--green); box-shadow: 0 4px 11px rgba(51,72,51,.18), inset 0 1px 0 rgba(255,255,255,.16); }
 .brand-mark svg { display: block; overflow: visible; }
 .brand-copy { display: grid; gap: 1px; }
 .brand-name { color: #28352d; font: 800 19.8px/.98 var(--serif); letter-spacing: -.65px; }
-.brand-light { color: var(--brand-coral); font: 800 8.8px/1.2 "DM Sans", sans-serif; letter-spacing: 2.05px; }
+.brand-light { color: #87897f; font: 800 8.8px/1.2 "DM Sans", sans-serif; letter-spacing: 2.05px; }
 .main-nav { display: flex; align-items: center; gap: 34px; margin: 0 auto; padding-left: 92px; }
 .main-nav a, .sign-in-link { color: #777a71; font-size: 14.3px; font-weight: 600; transition: color .18s ease; }
 .main-nav a:hover, .main-nav a.active, .sign-in-link:hover { color: var(--green-dark); }
@@ -284,7 +283,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .auth-story-mark { display: flex; align-items: center; gap: 11px; }
 .auth-story-mark .brand-mark { border-color: rgba(255,255,255,.3); }
 .auth-story-mark .brand-name { color: #fffaf0; font-size: 20.9px; }
-.auth-story-mark .brand-light { color: #ffd08a; }
+.auth-story-mark .brand-light { color: #c4cfb9; }
 .auth-story-copy { z-index: 1; margin: auto 0; }
 .auth-story-copy .eyebrow { color: #ccd5c4; }
 .auth-story h1 { margin: 17px 0; color: white; font-size: 58.3px; letter-spacing: -2.6px; }
