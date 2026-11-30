@@ -145,7 +145,7 @@ begin
   where p.id = new.property_id
     and (tg_op = 'UPDATE' or p.is_listed = true);
   if nightly_rate is null then
-    raise exception 'This property is not available for booking.';
+    raise exception 'This property is not available for booking.' using errcode = 'P0002';
   end if;
 
   new.guest_name := btrim(new.guest_name);

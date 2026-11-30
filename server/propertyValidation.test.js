@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+import { validateBookingDatePatch, validateBookingInput, validatePropertyInput } from './propertyValidation.js'
+
+const hostId = 'c7368379-911f-4d85-9ee3-a81d0263cf93'
+const propertyId = 'c7368379-911f-4d85-9ee3-a81d0263cf94'
+const supabaseUrl = 'https://shortlets.supabase.co'
+const property = {
+  title: 'The Sunday House',
+  location: 'Lagos, Nigeria',
+  price_per_night: 85000,
+  image_url: `${supabaseUrl}/storage/v1/object/public/property-images/${hostId}/home.jpg`,
+  is_listed: true,
+}
+
+describe('property API input', () => {
+  it('accepts a complete property and normalizes required text', () => {
+    expect(validatePropertyInput({ ...property, title: ' The Sunday House ' }, { hostId, supabaseUrl })).toEqual({
+      value: { ...property, title: 'The Sunday House' },
+    })
+  })
+
+  it('requires every field when creating and only changed fields when patching', () => {
+    expect(validatePropertyInput({ title: property.title }, { hostId, supabaseUrl }).error).toMatch(/location is required/)
+    expect(validatePropertyInput({ price_per_night: 90000 }, { hostId, supabaseUrl, partial: true })).toEqual({ value: { price_per_night: 90000 } })
+    expect(validatePropertyInput({}, { hostId, supabaseUrl, partial: true }).error).toMatch(/at least one/)
+  })
+
+  it('rejects invalid prices, blank titles, and unsupported fields', () => {
+    expect(validatePropertyInput({ ...property, price_per_night: 0 }, { hostId, supabaseUrl }).error).toMatch(/greater than zero/)
+    expect(validatePropertyInput({ ...property, title: '  ' }, { hostId, supabaseUrl }).error).toMatch(/Title is required/)
+    expect(validatePropertyInput({ ...property, host_id: hostId }, { hostId, supabaseUrl }).error).toMatch(/Unsupported/)
+  })
+
+  it("only accepts JPG or PNG images uploaded by the property's host to Supabase Storage", () => {
+    expect(validatePropertyInput({ ...property, image_url: `https://example.com/${hostId}/house.jpg` }, { hostId, supabaseUrl }).error).toMatch(/own property-images folder/)
+    expect(validatePropertyInput({ ...property, image_url: `${supabaseUrl}/storage/v1/object/public/property-images/${hostId}/house.gif` }, { hostId, supabaseUrl }).error).toMatch(/own property-images folder/)
+    expect(validatePropertyInput({ ...property, image_url: `${supabaseUrl}/storage/v1/object/public/property-images/other-host/house.jpg` }, { hostId, supabaseUrl }).error).toMatch(/own property-images folder/)
+  })
+})
+
+describe('booking API input', () => {
+  const booking = {
+    property_id: propertyId,
+    guest_name: ' Ada Guest ',
+    check_in: '2028-04-04',
+    check_out: '2028-04-07',
+  }
+
+  it('validates new booking dates, fields, and guest name', () => {
+    expect(validateBookingInput(booking, '2028-04-01')).toEqual({
+      value: { ...booking, guest_name: 'Ada Guest' },
+    })
+    expect(validateBookingInput({ ...booking, check_in: '2028-04-09' }, '2028-04-01').error).toMatch(/after/)
+    expect(validateBookingInput({ ...booking, check_in: '2028-03-31' }, '2028-04-01').error).toMatch(/past/)
+    expect(validateBookingInput({ ...booking, check_in: '2028-02-30' }, '2028-02-01').error).toMatch(/valid/)
+    expect(validateBookingInput({ ...booking, guest_id: hostId }, '2028-04-01').error).toMatch(/Unsupported/)
+  })
+
+  it('accepts date-only changes and refuses any attempt to change other booking data', () => {
+    expect(validateBookingDatePatch({ check_in: '2028-04-10', check_out: '2028-04-12' }, '2028-04-01')).toEqual({
+      value: { check_in: '2028-04-10', check_out: '2028-04-12' },
+    })
+    expect(validateBookingDatePatch({ check_in: '2028-04-10' }, '2028-04-01').error).toMatch(/both required/)
+    expect(validateBookingDatePatch({ status: 'Cancelled' }, '2028-04-01').error).toMatch(/Only booking dates/)
+  })
+})

@@ -3,7 +3,7 @@ import { Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams 
 import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Heart, MapPin, Search, SlidersHorizontal, Sparkles, Upload, Users, X } from 'lucide-react'
 import { Layout } from './components/Layout'
 import { useAuth } from './lib/auth'
-import { cancelBooking, createBooking, getProperty, guestBookings, hostBookings, hostProperties, listProperties, removeProperty, saveProperty, updateBookingDates, uploadPropertyImage } from './lib/data'
+import { cancelBooking, createBooking, getBookings, getProperty, hostProperties, listProperties, removeProperty, saveProperty, updateBookingDates, uploadPropertyImage } from './lib/data'
 import { formatPrice, getErrorMessage, type Booking, type Property, type UserRole } from './lib/types'
 import { calculateTotal, localDateString, nightsBetween, validateBookingDates, validatePropertyImage } from './lib/bookingRules'
 import { supabase } from './lib/supabase'
@@ -72,7 +72,7 @@ function CatalogPage() {
         <label className="search-field price-field"><SlidersHorizontal size={18} /><span><span className="field-caption">YOUR NIGHTLY BUDGET (₦)</span><span className="price-input-wrap"><span>₦</span><input type="number" min="1" step="1" value={priceInput} onChange={e => setPriceInput(e.target.value)} placeholder="Any price" /></span></span></label>
         <button className="button button-dark search-button" type="submit"><Search size={17} /> Find a stay</button>
       </form>
-      <section className="listing-section">
+      <section className="listing-section" id="stays">
         <div className="section-heading"><div><span className="eyebrow">YOUR NEXT CHAPTER</span><h2>Stays worth staying for</h2></div><span className="result-count">{properties.length} {properties.length === 1 ? 'stay' : 'stays'}</span></div>
         {error && <Notice>{error}</Notice>}
         {loading ? <Loading label="Finding lovely places…" /> : properties.length ? (
@@ -80,6 +80,15 @@ function CatalogPage() {
         ) : !error ? (
           <div className="empty-state"><div className="empty-icon"><Search size={23} /></div><h3>No stays found just yet</h3><p>Try a different location or increase your nightly budget.</p><button className="button button-quiet" onClick={() => { setLocation(''); setPriceInput(''); setParams({}); void listProperties('', null).then(setProperties).catch(e => setError(getErrorMessage(e))) }}>Clear filters <X size={15} /></button></div>
         ) : null}
+      </section>
+      <section className="journey-guide" aria-labelledby="journey-heading">
+        <div className="journey-intro"><span className="eyebrow"><Sparkles size={13} /> YOUR FIRST STAY, MADE SIMPLE</span><h2 id="journey-heading">Three little steps.<br /><em>One lovely getaway.</em></h2><p>New around here? Your next good story starts with a place that feels right.</p></div>
+        <div className="journey-steps">
+          <article><span className="journey-step-number">01</span><div><h3>Find your somewhere</h3><p>Search a town or neighbourhood. Set a nightly budget to keep the good options in reach.</p></div></article>
+          <article><span className="journey-step-number">02</span><div><h3>Pick your dates</h3><p>Open a stay, choose check-in and check-out, and see your nights and total before you book.</p></div></article>
+          <article><span className="journey-step-number">03</span><div><h3>Come on in</h3><p>Sign in as a guest to book, change your dates, or cancel from your bookings page.</p></div></article>
+        </div>
+        <details className="journey-tip"><summary>Little tips to make searching easier</summary><p>On a phone, tap each date field to open your calendar. On a computer, you can type the dates or use the calendar button. If a date range is taken, try moving check-in or check-out by a night.</p></details>
       </section>
       <section className="host-cta"><div><span className="eyebrow">A PLACE OF YOUR OWN</span><h2>Have a lovely place to share?</h2><p>Welcome guests, make memories, and earn on your own terms.</p></div><Link className="button button-dark" to="/account">Become a host <ArrowUpRight size={17} /></Link></section>
     </div>
@@ -128,7 +137,7 @@ function PropertyPage() {
     setBusy(true)
     setNotice(null)
     try {
-      await createBooking({ property_id: property.id, guest_id: user.id, guest_name: guestName.trim(), check_in: checkIn, check_out: checkOut })
+      await createBooking({ property_id: property.id, guest_name: guestName.trim(), check_in: checkIn, check_out: checkOut })
       setNotice({ text: 'Your stay is booked! You can find it in your bookings.', kind: 'success' })
     } catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
     finally { setBusy(false) }
@@ -172,7 +181,7 @@ function HostPage() {
   async function load() {
     if (!user) return
     setLoading(true)
-    try { setProperties(await hostProperties(user.id)); setError('') }
+    try { setProperties(await hostProperties()); setError('') }
     catch (e) { setError(getErrorMessage(e)) }
     finally { setLoading(false) }
   }
@@ -181,12 +190,12 @@ function HostPage() {
   async function deleteProperty(property: Property) {
     if (property.is_listed) { setError('Unlist this stay before deleting it.'); return }
     if (!window.confirm(`Permanently delete “${property.title}”?`)) return
-    try { await removeProperty(property.id, user!.id); await load() }
+    try { await removeProperty(property.id); await load() }
     catch (e) { setError(getErrorMessage(e)) }
   }
 
   return <div className="page-wrap dashboard-page">
-    <div className="dashboard-hero"><div><span className="eyebrow">YOUR LITTLE CORNER OF TEekay</span><h1>Host dashboard</h1><p>Your places, your pace. You’ve got this.</p></div><Link to="/host/properties/new" className="button button-dark"><span className="plus-sign">+</span> Add a stay</Link></div>
+    <div className="dashboard-hero"><div><span className="eyebrow">YOUR LITTLE CORNER OF TEEKAY</span><h1>Host dashboard</h1><p>Your places, your pace. You’ve got this.</p></div><Link to="/host/properties/new" className="button button-dark"><span className="plus-sign">+</span> Add a stay</Link></div>
     {error && <Notice>{error}</Notice>}
     <div className="dashboard-summary"><div className="summary-cell"><span className="summary-number">{properties.length}</span><span className="summary-caption">TOTAL STAYS</span></div><div className="summary-cell"><span className="summary-number">{properties.filter(p => p.is_listed).length}</span><span className="summary-caption">LIVE LISTINGS</span></div><div className="summary-cell"><span className="summary-number">{properties.filter(p => !p.is_listed).length}</span><span className="summary-caption">UNLISTED</span></div><div className="summary-art"><span>Make room<br />for the good<br /><em>stuff.</em></span><Sparkles size={21} /></div></div>
     <section className="dashboard-section"><div className="section-heading"><div><span className="eyebrow">YOUR COLLECTION</span><h2>Your stays</h2></div></div>
@@ -194,8 +203,8 @@ function HostPage() {
         <div className="host-property-image">{property.image_url ? <img src={property.image_url} alt="" /> : <div className="photo-placeholder"><span>tk</span></div>}</div>
         <div className="host-property-info"><span className={`status-pill ${property.is_listed ? 'status-live' : 'status-paused'}`}><span />{property.is_listed ? 'Live' : 'Unlisted'}</span><h3>{property.title}</h3><span className="muted-line"><MapPin size={13} /> {property.location}</span></div>
         <div className="host-property-price"><strong>{formatPrice(property.price_per_night)}</strong><span>per night</span></div>
-        <div className="row-actions"><button className="button button-outline button-small" onClick={() => navigate(`/host/properties/${property.id}/edit`)}>Edit</button><button className="button button-quiet button-small" onClick={async () => { try { await saveProperty({ title: property.title, location: property.location, price_per_night: property.price_per_night, image_url: property.image_url, is_listed: !property.is_listed }, user!.id, property.id); await load() } catch (e) { setError(getErrorMessage(e)) } }}>{property.is_listed ? 'Unlist' : 'List'}</button><button className="text-button delete-action" onClick={() => void deleteProperty(property)} disabled={property.is_listed}>Delete</button></div>
-      </article>)}</div> : <div className="empty-state dashboard-empty"><div className="empty-icon"><HouseIcon /></div><h3>Your next stay starts here</h3><p>Add your first place and welcome your first guests.</p><Link to="/host/properties/new" className="button button-dark">Add your first stay <ArrowRight size={16} /></Link></div>}
+        <div className="row-actions"><button className="button button-outline button-small" onClick={() => navigate(`/host/properties/${property.id}/edit`)}>Edit</button><button className="button button-quiet button-small" onClick={async () => { try { await saveProperty({ title: property.title, location: property.location, price_per_night: property.price_per_night, image_url: property.image_url, is_listed: !property.is_listed }, property.id); await load() } catch (e) { setError(getErrorMessage(e)) } }}>{property.is_listed ? 'Unlist' : 'List'}</button><button className="text-button delete-action" onClick={() => void deleteProperty(property)} disabled={property.is_listed}>Delete</button></div>
+      </article>)}</div> : <div className="empty-state dashboard-empty"><div className="empty-icon"><HouseIcon /></div><span className="eyebrow">A HOST'S FIRST LITTLE ADVENTURE</span><h3>Your next stay starts here</h3><p>Add a clear title, the neighbourhood, a nightly price, and one bright JPG or PNG photo (up to 2 MB). You can unlist a place anytime, then edit or delete it from this page.</p><Link to="/host/properties/new" className="button button-dark">Add your first stay <ArrowRight size={16} /></Link><details className="host-first-tip"><summary>Quick tips for adding a stay</summary><p>Use a computer's file picker or tap the photo area on your phone. Photos stay within your own secure host folder. Keep the title and neighbourhood clear so guests can find your place.</p></details></div>}
     </section>
   </div>
 }
@@ -243,7 +252,7 @@ function PropertyFormPage() {
     setBusy(true)
     try {
       const url = imageFile ? await uploadPropertyImage(imageFile, user!.id) : imageUrl
-      await saveProperty({ title: title.trim(), location: location.trim(), price_per_night: numericPrice, image_url: url, is_listed: isListed }, user!.id, id)
+      await saveProperty({ title: title.trim(), location: location.trim(), price_per_night: numericPrice, image_url: url, is_listed: isListed }, id)
       navigate('/host')
     } catch (e) { setError(getErrorMessage(e)) }
     finally { setBusy(false) }
@@ -293,7 +302,7 @@ function AccountPage() {
   async function loadBookings() {
     if (!user || !role) return
     setLoadingBookings(true)
-    try { setBookings(role === 'host' ? await hostBookings(user.id) : await guestBookings(user.id)) }
+    try { setBookings(await getBookings()) }
     catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
     finally { setLoadingBookings(false) }
   }
@@ -324,13 +333,13 @@ function AccountPage() {
       setNotice({ text: dateError ?? 'Sign in again before changing your booking dates.', kind: 'error' })
       return
     }
-    try { await updateBookingDates(booking.id, user.id, editCheckIn, editCheckOut); setEditingId(null); setNotice({ text: 'Your dates have been updated.', kind: 'success' }); await loadBookings() }
+    try { await updateBookingDates(booking.id, editCheckIn, editCheckOut); setEditingId(null); setNotice({ text: 'Your dates have been updated.', kind: 'success' }); await loadBookings() }
     catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
   }
 
   async function cancel(booking: Booking) {
     if (!user || !window.confirm(`Cancel your stay at ${booking.property?.title ?? 'this property'}?`)) return
-    try { await cancelBooking(booking.id, user.id); setNotice({ text: 'Your booking has been cancelled.', kind: 'success' }); await loadBookings() }
+    try { await cancelBooking(booking.id); setNotice({ text: 'Your booking has been cancelled.', kind: 'success' }); await loadBookings() }
     catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
   }
 

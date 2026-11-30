@@ -2,39 +2,46 @@ import { supabase } from './supabase'
 import { validatePropertyImage } from './bookingRules'
 import type { Booking, Property, PropertyInput } from './types'
 
+async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+  if (sessionError) throw sessionError
+
+  const headers = new Headers(init.headers)
+  if (init.body) headers.set('Content-Type', 'application/json')
+  if (session?.access_token) headers.set('Authorization', `Bearer ${session.access_token}`)
+
+  const response = await fetch(`/api${path}`, { ...init, headers })
+  if (response.status === 204) return undefined as T
+
+  const payload = await response.json() as { error?: string } & T
+  if (!response.ok) throw new Error(payload.error ?? `Request failed (${response.status}).`)
+  return payload
+}
+
 export async function listProperties(location: string, maxPrice: number | null) {
-  let query = supabase.from('properties').select('*').eq('is_listed', true).order('created_at', { ascending: false })
-  if (location.trim()) query = query.ilike('location', `%${location.trim()}%`)
-  if (maxPrice !== null) query = query.lte('price_per_night', maxPrice)
-  const { data, error } = await query
-  if (error) throw error
-  return data as Property[]
+  const params = new URLSearchParams()
+  if (location.trim()) params.set('location', location.trim())
+  if (maxPrice !== null) params.set('max_price', String(maxPrice))
+  const query = params.size ? `?${params}` : ''
+  return apiRequest<Property[]>(`/properties${query}`)
 }
 
 export async function getProperty(id: string) {
-  const { data, error } = await supabase.from('properties').select('*').eq('id', id).single()
-  if (error) throw error
-  return data as Property
+  return apiRequest<Property>(`/properties/${encodeURIComponent(id)}`)
 }
 
-export async function hostProperties(hostId: string) {
-  const { data, error } = await supabase.from('properties').select('*').eq('host_id', hostId).order('created_at', { ascending: false })
-  if (error) throw error
-  return data as Property[]
+export async function hostProperties() {
+  return apiRequest<Property[]>('/properties?mine=true')
 }
 
-export async function saveProperty(input: PropertyInput, hostId: string, id?: string) {
-  const query = id
-    ? supabase.from('properties').update(input).eq('id', id).eq('host_id', hostId).select().single()
-    : supabase.from('properties').insert({ ...input, host_id: hostId }).select().single()
-  const { data, error } = await query
-  if (error) throw error
-  return data as Property
+export async function saveProperty(input: PropertyInput, id?: string) {
+  return id
+    ? apiRequest<Property>(`/properties/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) })
+    : apiRequest<Property>('/properties', { method: 'POST', body: JSON.stringify(input) })
 }
 
-export async function removeProperty(id: string, hostId: string) {
-  const { error } = await supabase.from('properties').delete().eq('id', id).eq('host_id', hostId)
-  if (error) throw error
+export async function removeProperty(id: string) {
+  await apiRequest<void>(`/properties/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 export async function uploadPropertyImage(file: File, hostId: string) {
@@ -48,31 +55,21 @@ export async function uploadPropertyImage(file: File, hostId: string) {
   return data.publicUrl
 }
 
-export async function createBooking(input: Pick<Booking, 'property_id' | 'guest_id' | 'guest_name' | 'check_in' | 'check_out'>) {
-  const { data, error } = await supabase.from('bookings').insert(input).select().single()
-  if (error) throw error
-  return data as Booking
+export async function createBooking(input: Pick<Booking, 'property_id' | 'guest_name' | 'check_in' | 'check_out'>) {
+  return apiRequest<Booking>('/bookings', { method: 'POST', body: JSON.stringify(input) })
 }
 
-export async function updateBookingDates(id: string, guestId: string, checkIn: string, checkOut: string) {
-  const { data, error } = await supabase.from('bookings').update({ check_in: checkIn, check_out: checkOut }).eq('id', id).eq('guest_id', guestId).select().single()
-  if (error) throw error
-  return data as Booking
+export async function updateBookingDates(id: string, checkIn: string, checkOut: string) {
+  return apiRequest<Booking>(`/bookings/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ check_in: checkIn, check_out: checkOut }),
+  })
 }
 
-export async function cancelBooking(id: string, guestId: string) {
-  const { error } = await supabase.from('bookings').update({ status: 'Cancelled' }).eq('id', id).eq('guest_id', guestId)
-  if (error) throw error
+export async function cancelBooking(id: string) {
+  return apiRequest<Booking>(`/bookings/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-export async function guestBookings(guestId: string) {
-  const { data, error } = await supabase.from('bookings').select('*, property:properties!inner(id,title,location,image_url,price_per_night,host_id)').eq('guest_id', guestId).order('created_at', { ascending: false })
-  if (error) throw error
-  return data as Booking[]
-}
-
-export async function hostBookings(hostId: string) {
-  const { data, error } = await supabase.from('bookings').select('*, property:properties!inner(id,title,location,image_url,price_per_night,host_id)').eq('property.host_id', hostId).order('created_at', { ascending: false })
-  if (error) throw error
-  return data as Booking[]
+export async function getBookings() {
+  return apiRequest<Booking[]>('/bookings')
 }
