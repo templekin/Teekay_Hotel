@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Heart, MapPin, Search, SlidersHorizontal, Sparkles, Upload, Users, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Heart, MapPin, Search, SlidersHorizontal, Upload, Users, X } from 'lucide-react'
 import { Layout } from './components/Layout'
+import { BrandGlyph } from './components/BrandGlyph'
 import { useAuth } from './lib/auth'
 import { cancelBooking, createBooking, getBookings, getProperty, hostProperties, listProperties, removeProperty, saveProperty, updateBookingDates, uploadPropertyImage } from './lib/data'
 import { formatPrice, getErrorMessage, type Booking, type Property, type UserRole } from './lib/types'
@@ -60,7 +61,7 @@ function CatalogPage() {
     <div className="page-wrap catalog-page">
       <section className="catalog-intro">
         <div>
-          <div className="eyebrow"><Sparkles size={14} /> A better kind of getaway</div>
+          <div className="eyebrow"><BrandGlyph size={15} /> A better kind of getaway</div>
           <h1>Find your place<br />in the <span>world.</span></h1>
           <p>Considered short stays for wherever life takes you.</p>
         </div>
@@ -82,7 +83,7 @@ function CatalogPage() {
         ) : null}
       </section>
       <section className="journey-guide" aria-labelledby="journey-heading">
-        <div className="journey-intro"><span className="eyebrow"><Sparkles size={13} /> YOUR FIRST STAY, MADE SIMPLE</span><h2 id="journey-heading">Three little steps.<br /><em>One lovely getaway.</em></h2><p>New around here? Your next good story starts with a place that feels right.</p></div>
+        <div className="journey-intro"><span className="eyebrow"><BrandGlyph size={14} /> YOUR FIRST STAY, MADE SIMPLE</span><h2 id="journey-heading">Three little steps.<br /><em>One lovely getaway.</em></h2><p>New around here? Your next good story starts with a place that feels right.</p></div>
         <div className="journey-steps">
           <article><span className="journey-step-number">01</span><div><h3>Find your somewhere</h3><p>Search a town or neighbourhood. Set a nightly budget to keep the good options in reach.</p></div></article>
           <article><span className="journey-step-number">02</span><div><h3>Pick your dates</h3><p>Open a stay, choose check-in and check-out, and see your nights and total before you book.</p></div></article>
@@ -149,7 +150,7 @@ function PropertyPage() {
     <Link to="/" className="back-link"><ArrowLeft size={16} /> All stays</Link>
     <div className="detail-layout">
       <section className="detail-main">
-        <div className="detail-image">{property.image_url ? <img src={property.image_url} alt={property.title} /> : <div className="photo-placeholder photo-placeholder-large"><span>tk</span></div>}<span className="detail-image-label"><Sparkles size={14} /> YOUR NEXT LITTLE ESCAPE</span></div>
+        <div className="detail-image">{property.image_url ? <img src={property.image_url} alt={property.title} /> : <div className="photo-placeholder photo-placeholder-large"><span>tk</span></div>}<span className="detail-image-label"><BrandGlyph size={16} /> YOUR NEXT LITTLE ESCAPE</span></div>
         <div className="detail-title-row"><div><span className="eyebrow"><MapPin size={13} /> {property.location}</span><h1>{property.title}</h1></div><span className="detail-host-tag"><span className="host-avatar">t</span> A stay with character</span></div>
         <div className="detail-divider" />
         <div className="detail-description"><span className="detail-description-icon"><HouseIcon /></span><div><h2>A lovely place to call home</h2><p>Make yourself at home in this welcoming shortlet. Choose the dates that work for you, and let the good days begin.</p></div></div>
@@ -198,7 +199,7 @@ function HostPage() {
   return <div className="page-wrap dashboard-page">
     <div className="dashboard-hero"><div><span className="eyebrow">YOUR LITTLE CORNER OF TEEKAY</span><h1>Host dashboard</h1><p>Your places, your pace. You’ve got this.</p></div><Link to="/host/properties/new" className="button button-dark"><span className="plus-sign">+</span> Add a stay</Link></div>
     {error && <Notice>{error}</Notice>}
-    <div className="dashboard-summary"><div className="summary-cell"><span className="summary-number">{properties.length}</span><span className="summary-caption">TOTAL STAYS</span></div><div className="summary-cell"><span className="summary-number">{properties.filter(p => p.is_listed).length}</span><span className="summary-caption">LIVE LISTINGS</span></div><div className="summary-cell"><span className="summary-number">{properties.filter(p => !p.is_listed).length}</span><span className="summary-caption">UNLISTED</span></div><div className="summary-art"><span>Make room<br />for the good<br /><em>stuff.</em></span><Sparkles size={21} /></div></div>
+    <div className="dashboard-summary"><div className="summary-cell"><span className="summary-number">{properties.length}</span><span className="summary-caption">TOTAL STAYS</span></div><div className="summary-cell"><span className="summary-number">{properties.filter(p => p.is_listed).length}</span><span className="summary-caption">LIVE LISTINGS</span></div><div className="summary-cell"><span className="summary-number">{properties.filter(p => !p.is_listed).length}</span><span className="summary-caption">UNLISTED</span></div><div className="summary-art"><span>Make room<br />for the good<br /><em>stuff.</em></span><BrandGlyph size={26} /></div></div>
     <section className="dashboard-section" aria-labelledby="host-properties-heading"><div className="section-heading"><div><span className="eyebrow">YOUR COLLECTION</span><h2 id="host-properties-heading">Your stays</h2></div><span className="result-count">{properties.length} {properties.length === 1 ? 'property' : 'properties'}</span></div>
       {loading ? <Loading label="Loading your stays…" /> : properties.length ? <div className="host-table-wrap"><table className="host-table"><caption className="visually-hidden">Your property listings and management actions</caption><thead><tr><th scope="col">YOUR PROPERTY</th><th scope="col">LOCATION</th><th scope="col">PRICE PER NIGHT</th><th scope="col">LISTING</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr></thead><tbody>{properties.map(property => <tr key={property.id}>
         <td><div className="host-table-property"><div className="host-property-image">{property.image_url ? <img src={property.image_url} alt="" /> : <div className="photo-placeholder"><span>tk</span></div>}</div><strong>{property.title}</strong></div></td>
@@ -276,7 +277,7 @@ function PropertyFormPage() {
   return <div className="page-wrap editor-page">
     <Link to="/host" className="back-link"><ArrowLeft size={16} /> Host dashboard</Link>
     <div className="editor-layout">
-      <div className="editor-copy"><span className="eyebrow">THE DETAILS MAKE IT</span><h1>{editing ? <>Make it<br /><em>yours.</em></> : <>A little place<br />to call <em>yours.</em></>}</h1><p>Every lovely stay starts with a few good details. Tell guests what makes yours special.</p><div className="editor-story"><span className="eyebrow">FROM YOUR PLACE TO THEIR NEXT STORY</span><ol><li><span>01</span><div><strong>Give it a name</strong><small>Tell guests which stay they’ll remember.</small></div></li><li><span>02</span><div><strong>Set the scene</strong><small>Add your neighbourhood and nightly rate.</small></div></li><li><span>03</span><div><strong>Open the door</strong><small>Share a bright JPG or PNG up to 2 MB.</small></div></li></ol></div><div className="editor-tip"><Sparkles size={16} /><span>Guests can discover your story as soon as your listing is live.</span></div></div>
+      <div className="editor-copy"><span className="eyebrow">THE DETAILS MAKE IT</span><h1>{editing ? <>Make it<br /><em>yours.</em></> : <>A little place<br />to call <em>yours.</em></>}</h1><p>Every lovely stay starts with a few good details. Tell guests what makes yours special.</p><div className="editor-story"><span className="eyebrow">FROM YOUR PLACE TO THEIR NEXT STORY</span><ol><li><span>01</span><div><strong>Give it a name</strong><small>Tell guests which stay they’ll remember.</small></div></li><li><span>02</span><div><strong>Set the scene</strong><small>Add your neighbourhood and nightly rate.</small></div></li><li><span>03</span><div><strong>Open the door</strong><small>Share a bright JPG or PNG up to 2 MB.</small></div></li></ol></div><div className="editor-tip"><BrandGlyph size={18} /><span>Guests can discover your story as soon as your listing is live.</span></div></div>
       <form className="editor-card" onSubmit={submit}>
         <div className="editor-card-heading"><span className="eyebrow">{editing ? 'TUNE YOUR LISTING' : 'YOUR NEW LISTING'}</span><h2>{editing ? 'Edit your stay' : 'Add a stay'}</h2><p>Fill in the essentials. You can update these anytime.</p></div>
         {error && <Notice>{error}</Notice>}
@@ -370,7 +371,7 @@ function AccountPage() {
   </div>
 
   return <div className="page-wrap auth-page">
-    <section className="auth-story"><div className="auth-story-mark"><span className="brand-mark"><HouseIcon /></span><span>teekay <em>stays</em></span></div><div className="auth-story-copy"><span className="eyebrow"><Sparkles size={14} /> GOOD TO HAVE YOU</span><h1>Come on in.<br /><em>Stay awhile.</em></h1><p>For finding a little place to land, or sharing one of your own.</p></div><div className="auth-story-bottom"><span>THOUGHTFUL STAYS, WHEREVER YOU’RE HEADED.</span><span>✳</span></div></section>
+    <section className="auth-story"><div className="auth-story-mark"><span className="brand-mark"><BrandGlyph size={23} /></span><span>teekay <em>shortlets</em></span></div><div className="auth-story-copy"><span className="eyebrow"><BrandGlyph size={15} /> GOOD TO HAVE YOU</span><h1>Come on in.<br /><em>Stay awhile.</em></h1><p>For finding a little place to land, or sharing one of your own.</p></div><div className="auth-story-bottom"><span>THOUGHTFUL STAYS, WHEREVER YOU’RE HEADED.</span><span>✳</span></div></section>
     <section className="auth-main"><form className="auth-card" onSubmit={authenticate}>
       <div className="auth-tabs"><button type="button" className={mode === 'signin' ? 'is-selected' : ''} onClick={() => { setMode('signin'); setNotice(null) }}>Sign in</button><button type="button" className={mode === 'signup' ? 'is-selected' : ''} onClick={() => { setMode('signup'); setNotice(null) }}>Create account</button></div>
       <div className="auth-heading"><span className="eyebrow">{mode === 'signin' ? 'YOUR LITTLE CORNER OF THE WORLD' : 'LET THE GOOD DAYS BEGIN'}</span><h2>{mode === 'signin' ? 'Welcome back.' : 'Let’s get to know you.'}</h2><p>{mode === 'signin' ? 'Pick up right where you left off.' : 'A couple of details and you’re in.'}</p></div>
