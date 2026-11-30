@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Heart, MapPin, Search, SlidersHorizontal, Upload, Users, X } from 'lucide-react'
 import { Layout } from './components/Layout'
 import { BrandGlyph } from './components/BrandGlyph'
@@ -26,6 +26,7 @@ function RequireRole({ role, children }: { role: UserRole; children: React.React
 }
 
 function CatalogPage() {
+  const routeLocation = useLocation()
   const [params, setParams] = useSearchParams()
   const [location, setLocation] = useState(params.get('location') ?? '')
   const [priceInput, setPriceInput] = useState(params.get('max_price') ?? '')
@@ -48,6 +49,11 @@ function CatalogPage() {
   }
 
   useEffect(() => { void load() }, [])
+
+  useEffect(() => {
+    if (routeLocation.hash !== '#stays') return
+    document.getElementById('stays')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [routeLocation.hash])
 
   function search(event: FormEvent) {
     event.preventDefault()
@@ -368,7 +374,7 @@ function AccountPage() {
       <div className="booking-dates"><span>CHECK IN <strong>{formatBookingDate(booking.check_in)}</strong></span><span>CHECK OUT <strong>{formatBookingDate(booking.check_out)}</strong></span></div>
       <div className="booking-total"><span>TOTAL</span><strong>{formatPrice(booking.total_price)}</strong></div>
       {role === 'guest' && booking.status === 'Active' && <div className="booking-actions">{editingId === booking.id ? <div className="inline-date-edit"><input aria-label="New check-in" type="date" min={today} value={editCheckIn} onChange={e => setEditCheckIn(e.target.value)} /><input aria-label="New check-out" type="date" min={editCheckIn || today} value={editCheckOut} onChange={e => setEditCheckOut(e.target.value)} /><button className="button button-dark button-small" onClick={() => void changeDates(booking)}>Save</button><button className="text-button" onClick={() => setEditingId(null)}>Cancel</button></div> : <><button className="button button-outline button-small" onClick={() => { setEditingId(booking.id); setEditCheckIn(booking.check_in); setEditCheckOut(booking.check_out) }}>Change dates</button><button className="text-button delete-action" onClick={() => void cancel(booking)}>Cancel booking</button></>}</div>}
-    </article>)}</div> : <div className="empty-state bookings-empty"><div className="empty-icon"><CalendarDays size={22} /></div><span className="eyebrow">{role === 'host' ? 'THE GUEST BOOK IS OPEN' : 'YOUR NEXT STORY STARTS HERE'}</span><h3>{role === 'host' ? 'No bookings just yet' : 'Your next getaway is waiting'}</h3><p>{role === 'host' ? 'Keep your places listed so guests can discover them. New reservations for your own properties will appear here.' : 'Search for a place, choose your dates, and see your full nightly total before you book. After booking, come back here to change dates or cancel.'}</p>{role === 'guest' && <><Link to="/" className="button button-dark">Explore stays <ArrowRight size={16} /></Link><details className="host-first-tip"><summary>What happens after I book?</summary><p>Your reservation shows up here right away. Choose “Change dates” to pick a different available stay, or “Cancel booking” if your plans change. Overlapping dates are automatically refused.</p></details></>}</div>}
+    </article>)}    </div> : <div className="empty-state bookings-empty"><div className="empty-icon"><CalendarDays size={22} /></div><span className="eyebrow">{role === 'host' ? 'THE GUEST BOOK IS OPEN' : 'YOUR NEXT STORY STARTS HERE'}</span><h3>{role === 'host' ? 'No bookings just yet' : 'Your next getaway is waiting'}</h3><p>{role === 'host' ? 'Keep your places listed so guests can discover them. New reservations for your own properties will appear here.' : 'Search for a place, choose your dates, and see your full nightly total before you book. After booking, come back here to change dates or cancel.'}</p>{role === 'guest' && <><Link to="/#stays" className="button button-dark">Explore stays <ArrowRight size={16} /></Link><details className="host-first-tip"><summary>What happens after I book?</summary><p>Your reservation shows up here right away. Choose “Change dates” to pick a different available stay, or “Cancel booking” if your plans change. Overlapping dates are automatically refused.</p></details></>}</div>}
   </div>
 
   return <div className="page-wrap auth-page">
@@ -391,7 +397,7 @@ function AccountPage() {
 }
 
 function NotFound() {
-  return <div className="page-wrap empty-state"><span className="eyebrow">A LITTLE DETOUR</span><h2>We can’t find that place.</h2><p>It might have moved. Let’s find you somewhere lovely.</p><Link to="/" className="button button-dark">Back to stays <ArrowRight size={16} /></Link></div>
+  return <div className="page-wrap empty-state"><span className="eyebrow">A LITTLE DETOUR</span><h2>We can’t find that place.</h2><p>It might have moved. Let’s find you somewhere lovely.</p><Link to="/#stays" className="button button-dark">Back to stays <ArrowRight size={16} /></Link></div>
 }
 
 export default function App() {
