@@ -3,7 +3,8 @@
   <path d="M24 2C11.85 2 2 11.85 2 24c0 14.8 22 31.7 22 31.7S46 38.8 46 24C46 11.85 36.15 2 24 2Z" fill="#566A50"/>
   <path d="m8 30 16-13 16 13v17H8V30Z" fill="#F8F7F4"/>
   <path d="M29.5 22v-7.5h6v12.4M12 32.5h6.2v6H12zm11.3 0h6.2v6h-6.2z" fill="#C4CFB9"/>
-  <path d="M20.5 47v-9h7v9" fill="#566A50"/>
-  <path d="M20.5 42h7m-15.3-6.5h6.2m-3.1-3v6m4.4-3h6.2m-3.1-3v6" fill="none" stroke="#566A50" stroke-linecap="round" stroke-width="1"/>
-  <path d="M6 31 24 16l18 15" fill="none" stroke="#566A50" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"/>
+  <path d="M20 47v-9a4 4 0 0 1 8 0v9" fill="#566A50"/>
+  <path d="M20 42h8M12 35.5h6.2m-3.1-3v6m4.4-3h6.2m-3.1-3v6" fill="none" stroke="#566A50" stroke-linecap="round" stroke-width="1"/>
+  <path d="M6 31 24 16l18 15M8 30h32" fill="none" stroke="#566A50" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"/>
+  <circle cx="24" cy="10" r="2" fill="#C4CFB9"/>
 </svg>

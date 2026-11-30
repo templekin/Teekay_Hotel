@@ -28,15 +28,16 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
 .app-shell main { flex: 1; }
-.site-header { height: 78px; display: flex; align-items: center; padding: 0 max(calc((100vw - 1440px) / 2), 5.5vw); border-bottom: 1px solid rgba(43,48,38,.08); background: rgba(248,247,244,.94); position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px); }
+.site-header { min-height: 94px; display: flex; align-items: center; padding: 0 max(calc((100vw - 1728px) / 2), 5.5vw); border-bottom: 1px solid rgba(43,48,38,.08); background: rgba(248,247,244,.94); position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px); }
 .brand { display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
-.brand-mark { width: 38px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; }
+.brand-mark { width: 48px; height: 54px; flex: 0 0 auto; display: grid; place-items: center; }
 .brand-mark svg { display: block; overflow: visible; }
 .brand-copy { display: grid; gap: 3px; }
 .brand-name { display: block; color: var(--green-dark); font: 800 24.84px/.84 "DM Sans", sans-serif; letter-spacing: -1.45px; }
 .brand-tee { color: var(--green-dark); }
 .brand-kay { color: var(--green); }
 .brand-light { color: #777e72; font: 700 8.42px/1.2 "DM Sans", sans-serif; letter-spacing: 1.5px; white-space: nowrap; }
+.brand-tagline { color: #85877f; font-weight: 600; letter-spacing: 1px; }
 .main-nav { display: flex; align-items: center; gap: 34px; margin: 0 auto; padding-left: 92px; }
 .main-nav a, .sign-in-link { color: #777a71; font-size: 15.44px; font-weight: 600; transition: color .18s ease; }
 .main-nav a:hover, .main-nav a.active, .sign-in-link:hover { color: var(--green-dark); }
@@ -105,8 +106,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .host-cta h2 { margin: 8px 0 5px; font: 700 24.95px var(--serif); letter-spacing: -.6px; }
 .host-cta p { margin: 0; color: #818378; font-size: 13.07px; }
 .host-cta .button { margin-right: 14px; }
-.site-footer { min-height: 78px; padding: 15px max(calc((100vw - 1440px) / 2), 5.5vw); display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #ebe9e3; color: #95968f; font-size: 10.69px; }
-.footer-brand .brand-mark { width: 33px; height: 35px; }
+.site-footer { min-height: 94px; padding: 18px max(calc((100vw - 1728px) / 2), 5.5vw); display: flex; justify-content: space-between; align-items: center; gap: 20px; border-top: 1px solid #ebe9e3; color: #95968f; font-size: 10.69px; }
+.footer-brand .brand-mark { width: 41px; height: 46px; }
 .footer-brand .brand-name { font-size: 20.52px; }
 .footer-brand .brand-light { font-size: 7.56px; letter-spacing: 1.2px; }
 .eyebrow > svg { flex: 0 0 auto; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -324,6 +325,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 
 @media (max-width: 900px) {
   .main-nav { padding-left: 25px; gap: 22px; }
+  .site-header { padding-inline: 24px; }
+  .site-footer { padding-inline: 24px; }
   .page-wrap { width: min(100% - 48px, 912px); }
   .property-photo { height: 180px; }
   .detail-layout { grid-template-columns: minmax(0,1fr) 315px; gap: 26px; }
@@ -337,7 +340,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 }
 @media (max-width: 650px) {
   body { min-width: 320px; }
-  .site-header { height: 65px; padding-inline: 15px; justify-content: space-between; }
+  .site-header { min-height: 78px; padding-inline: 15px; justify-content: space-between; }
   .mobile-menu-toggle { display: grid; order: 3; }
   .header-account { margin-left: auto; margin-right: 7px; }
   .account-name { display: none; }
@@ -378,9 +381,13 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .journey-intro > p { max-width: none; }
   .journey-steps { gap: 15px; }
   .journey-tip { grid-column: auto; }
-  .site-footer { min-height: 70px; padding: 13px 14px; flex-wrap: wrap; gap: 9px; }
+  .site-footer { min-height: 84px; padding: 15px 14px; flex-wrap: wrap; gap: 9px; }
   .site-footer > span:last-child { display: none; }
   .footer-brand { font-size: 14.26px; }
+  .brand { gap: 5px; }
+  .brand-mark { width: 42px; height: 48px; }
+  .brand-mark svg { width: 36px; height: 43.2px; }
+  .brand-tagline { display: none; }
   .detail-page { padding-top: 17px; }
   .detail-layout { grid-template-columns: 1fr; gap: 20px; }
   .detail-image { height: clamp(230px, 67vw, 340px); }
@@ -437,4 +444,13 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .auth-story-bottom { font-size: 8.32px; }
   .auth-main { padding: 22px 17px; border: 1px solid #e9e7df; border-top: 0; border-radius: 0 0 8px 8px; }
   .auth-card { gap: 13px; }
+}
+@media (max-width: 380px) {
+  .site-header { padding-inline: 10px; }
+  .brand-mark { width: 38px; height: 44px; }
+  .brand-mark svg { width: 33px; height: 39.6px; }
+  .brand-name { font-size: 22px; }
+  .brand-light { font-size: 7.8px; letter-spacing: 1.1px; }
+  .icon-button, .mobile-menu-toggle { padding: 6px; }
+  .header-account { margin-right: 3px; }
 }
