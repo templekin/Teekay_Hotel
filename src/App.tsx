@@ -5,11 +5,11 @@ import { Layout } from './components/Layout'
 import { useAuth } from './lib/auth'
 import { cancelBooking, createBooking, getBookings, getProperty, hostProperties, listProperties, removeProperty, saveProperty, updateBookingDates, uploadPropertyImage } from './lib/data'
 import { formatPrice, getErrorMessage, type Booking, type Property, type UserRole } from './lib/types'
-import { bookingTodayUtc, calculateTotal, nightsBetween, validateBookingDates, validatePropertyImage } from './lib/bookingRules'
+import { bookingTodayUtc, calculateTotal, formatBookingDate, nightsBetween, validateBookingDates, validatePropertyImage } from './lib/bookingRules'
 import { supabase } from './lib/supabase'
 
 function Notice({ children, kind = 'error', onClose }: { children: ReactNode; kind?: 'error' | 'success'; onClose?: () => void }) {
-  return <div className={`notice notice-${kind}`} role="status">{kind === 'success' ? <Check size={17} /> : <span className="notice-dot" />}<span>{children}</span>{onClose && <button className="notice-close" aria-label="Dismiss" onClick={onClose}><X size={15} /></button>}</div>
+  return <div className={`notice notice-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{kind === 'success' ? <Check size={17} /> : <span className="notice-dot" />}<span>{children}</span>{onClose && <button className="notice-close" aria-label="Dismiss" onClick={onClose}><X size={15} /></button>}</div>
 }
 
 function Loading({ label = 'Just a moment…' }: { label?: string }) {
@@ -69,7 +69,7 @@ function CatalogPage() {
       <form className="search-panel" onSubmit={search}>
         <label className="search-field location-field"><MapPin size={19} /><span><span className="field-caption">WHERE TO?</span><input value={location} onChange={e => setLocation(e.target.value)} placeholder="Search a city or area" /></span></label>
         <span className="search-divider" />
-        <label className="search-field price-field"><SlidersHorizontal size={18} /><span><span className="field-caption">YOUR NIGHTLY BUDGET (₦)</span><span className="price-input-wrap"><span>₦</span><input type="number" min="1" step="1" value={priceInput} onChange={e => setPriceInput(e.target.value)} placeholder="Any price" /></span></span></label>
+        <label className="search-field price-field"><SlidersHorizontal size={18} /><span><span className="field-caption">MAXIMUM PRICE PER NIGHT (₦)</span><span className="price-input-wrap"><span>₦</span><input type="number" min="1" step="1" value={priceInput} onChange={e => setPriceInput(e.target.value)} placeholder="Any price" /></span></span></label>
         <button className="button button-dark search-button" type="submit"><Search size={17} /> Find a stay</button>
       </form>
       <section className="listing-section" id="stays">
@@ -86,11 +86,11 @@ function CatalogPage() {
         <div className="journey-steps">
           <article><span className="journey-step-number">01</span><div><h3>Find your somewhere</h3><p>Search a town or neighbourhood. Set a nightly budget to keep the good options in reach.</p></div></article>
           <article><span className="journey-step-number">02</span><div><h3>Pick your dates</h3><p>Open a stay, choose check-in and check-out, and see your nights and total before you book.</p></div></article>
-          <article><span className="journey-step-number">03</span><div><h3>Come on in</h3><p>Sign in as a guest to book, change your dates, or cancel from your bookings page.</p></div></article>
+          <article><span className="journey-step-number">03</span><div><h3>Come on in</h3><p>New here? Create an account and choose “Find a stay.” Book as a guest, then change dates or cancel from My bookings.</p></div></article>
         </div>
         <details className="journey-tip"><summary>Little tips to make searching easier</summary><p>On a phone, tap each date field to open your calendar. On a computer, you can type the dates or use the calendar button. If a date range is taken, try moving check-in or check-out by a night.</p></details>
       </section>
-      <section className="host-cta"><div><span className="eyebrow">A PLACE OF YOUR OWN</span><h2>Have a lovely place to share?</h2><p>Welcome guests, make memories, and earn on your own terms.</p></div><Link className="button button-dark" to="/account">Become a host <ArrowUpRight size={17} /></Link></section>
+      <section className="host-cta"><div><span className="eyebrow">A PLACE OF YOUR OWN</span><h2>Have a lovely place to share?</h2><p>Welcome guests, make memories, and earn on your own terms.</p></div><Link className="button button-dark" to="/account?mode=signup&role=host">Become a host <ArrowUpRight size={17} /></Link></section>
     </div>
   )
 }
@@ -124,12 +124,12 @@ function PropertyPage() {
     if (!checkIn || !checkOut) return 0
     return nightsBetween(checkIn, checkOut)
   }, [checkIn, checkOut])
+  const dateError = checkIn && checkOut ? validateBookingDates(checkIn, checkOut, today) : null
 
   async function book(event: FormEvent) {
     event.preventDefault()
     if (!user) { navigate('/account'); return }
     if (role !== 'guest') { setNotice({ text: 'Host accounts cannot book stays. Sign in with a guest account to continue.', kind: 'error' }); return }
-    const dateError = validateBookingDates(checkIn, checkOut, today)
     if (!property || !guestName.trim() || dateError) {
       setNotice({ text: dateError ?? 'Enter the name for your booking.', kind: 'error' })
       return
@@ -159,10 +159,11 @@ function PropertyPage() {
         {notice && <Notice kind={notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
         <form className="booking-form" onSubmit={book}>
           <label className="form-field"><span>YOUR NAME</span><input required value={guestName} onChange={e => setGuestName(e.target.value)} placeholder="The name on your booking" maxLength={100} /></label>
-          <div className="date-fields"><label className="form-field"><span>CHECK IN</span><input type="date" min={today} required value={checkIn} onChange={e => setCheckIn(e.target.value)} /></label><label className="form-field"><span>CHECK OUT</span><input type="date" min={checkIn || today} required value={checkOut} onChange={e => setCheckOut(e.target.value)} /></label></div>
-          {nights > 0 && <div className="total-row"><span>{formatPrice(property.price_per_night)} × {nights} {nights === 1 ? 'night' : 'nights'}</span><strong>{formatPrice(calculateTotal(property.price_per_night, nights))}</strong></div>}
+          <div className="date-fields"><label className="form-field"><span>CHECK IN</span><input aria-label="Check-in date" type="date" min={today} required value={checkIn} onChange={e => { setCheckIn(e.target.value); if (checkOut && checkOut <= e.target.value) setCheckOut('') }} /></label><label className="form-field"><span>CHECK OUT</span><input aria-label="Check-out date" type="date" min={checkIn || today} required value={checkOut} onChange={e => setCheckOut(e.target.value)} /></label></div>
+          {nights > 0 && !dateError && <div className="total-row" aria-live="polite"><span>{nights} {nights === 1 ? 'night' : 'nights'} · {formatPrice(property.price_per_night)} per night</span><strong>{formatPrice(calculateTotal(property.price_per_night, nights))}</strong></div>}
+          {dateError && <p className="date-validation-hint" role="status">{dateError}</p>}
           <button className="button button-dark button-full" disabled={busy}>{busy ? 'Booking your stay…' : user ? 'Book this stay' : 'Sign in to book'} <ArrowRight size={17} /></button>
-          <p className="no-charge-note"><Check size={13} /> No charge until your dates are confirmed</p>
+          <p className="no-charge-note"><Check size={13} /> Your booking appears in My bookings straight away</p>
         </form>
       </aside>
     </div>
@@ -198,13 +199,14 @@ function HostPage() {
     <div className="dashboard-hero"><div><span className="eyebrow">YOUR LITTLE CORNER OF TEEKAY</span><h1>Host dashboard</h1><p>Your places, your pace. You’ve got this.</p></div><Link to="/host/properties/new" className="button button-dark"><span className="plus-sign">+</span> Add a stay</Link></div>
     {error && <Notice>{error}</Notice>}
     <div className="dashboard-summary"><div className="summary-cell"><span className="summary-number">{properties.length}</span><span className="summary-caption">TOTAL STAYS</span></div><div className="summary-cell"><span className="summary-number">{properties.filter(p => p.is_listed).length}</span><span className="summary-caption">LIVE LISTINGS</span></div><div className="summary-cell"><span className="summary-number">{properties.filter(p => !p.is_listed).length}</span><span className="summary-caption">UNLISTED</span></div><div className="summary-art"><span>Make room<br />for the good<br /><em>stuff.</em></span><Sparkles size={21} /></div></div>
-    <section className="dashboard-section"><div className="section-heading"><div><span className="eyebrow">YOUR COLLECTION</span><h2>Your stays</h2></div></div>
-      {loading ? <Loading label="Loading your stays…" /> : properties.length ? <div className="host-property-list">{properties.map(property => <article className="host-property-row" key={property.id}>
-        <div className="host-property-image">{property.image_url ? <img src={property.image_url} alt="" /> : <div className="photo-placeholder"><span>tk</span></div>}</div>
-        <div className="host-property-info"><span className={`status-pill ${property.is_listed ? 'status-live' : 'status-paused'}`}><span />{property.is_listed ? 'Live' : 'Unlisted'}</span><h3>{property.title}</h3><span className="muted-line"><MapPin size={13} /> {property.location}</span></div>
-        <div className="host-property-price"><strong>{formatPrice(property.price_per_night)}</strong><span>per night</span></div>
-        <div className="row-actions"><button className="button button-outline button-small" onClick={() => navigate(`/host/properties/${property.id}/edit`)}>Edit</button><button className="button button-quiet button-small" onClick={async () => { try { await saveProperty({ title: property.title, location: property.location, price_per_night: property.price_per_night, image_url: property.image_url, is_listed: !property.is_listed }, property.id); await load() } catch (e) { setError(getErrorMessage(e)) } }}>{property.is_listed ? 'Unlist' : 'List'}</button><button className="text-button delete-action" onClick={() => void deleteProperty(property)} disabled={property.is_listed}>Delete</button></div>
-      </article>)}</div> : <div className="empty-state dashboard-empty"><div className="empty-icon"><HouseIcon /></div><span className="eyebrow">A HOST'S FIRST LITTLE ADVENTURE</span><h3>Your next stay starts here</h3><p>Add a clear title, the neighbourhood, a nightly price, and one bright JPG or PNG photo (up to 2 MB). You can unlist a place anytime, then edit or delete it from this page.</p><Link to="/host/properties/new" className="button button-dark">Add your first stay <ArrowRight size={16} /></Link><details className="host-first-tip"><summary>Quick tips for adding a stay</summary><p>Use a computer's file picker or tap the photo area on your phone. Photos stay within your own secure host folder. Keep the title and neighbourhood clear so guests can find your place.</p></details></div>}
+    <section className="dashboard-section" aria-labelledby="host-properties-heading"><div className="section-heading"><div><span className="eyebrow">YOUR COLLECTION</span><h2 id="host-properties-heading">Your stays</h2></div><span className="result-count">{properties.length} {properties.length === 1 ? 'property' : 'properties'}</span></div>
+      {loading ? <Loading label="Loading your stays…" /> : properties.length ? <div className="host-table-wrap"><table className="host-table"><caption className="visually-hidden">Your property listings and management actions</caption><thead><tr><th scope="col">YOUR PROPERTY</th><th scope="col">LOCATION</th><th scope="col">PRICE PER NIGHT</th><th scope="col">LISTING</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr></thead><tbody>{properties.map(property => <tr key={property.id}>
+        <td><div className="host-table-property"><div className="host-property-image">{property.image_url ? <img src={property.image_url} alt="" /> : <div className="photo-placeholder"><span>tk</span></div>}</div><strong>{property.title}</strong></div></td>
+        <td data-label="Location"><span className="muted-line"><MapPin size={14} /> {property.location}</span></td>
+        <td data-label="Price per night" className="host-table-price">{formatPrice(property.price_per_night)}<span> / night</span></td>
+        <td><span className={`status-pill ${property.is_listed ? 'status-live' : 'status-paused'}`}><span />{property.is_listed ? 'Live' : 'Unlisted'}</span></td>
+        <td><div className="row-actions"><button className="button button-outline button-small" onClick={() => navigate(`/host/properties/${property.id}/edit`)}>Edit</button><button className="button button-quiet button-small" onClick={async () => { try { await saveProperty({ title: property.title, location: property.location, price_per_night: property.price_per_night, image_url: property.image_url, is_listed: !property.is_listed }, property.id); await load() } catch (e) { setError(getErrorMessage(e)) } }}>{property.is_listed ? 'Unlist' : 'List'}</button><button className="text-button delete-action" onClick={() => void deleteProperty(property)} disabled={property.is_listed} title={property.is_listed ? 'Unlist this property before deleting it.' : 'Delete this unlisted property.'}>Delete</button>{property.is_listed && <span className="delete-hint">Unlist to delete</span>}</div></td>
+      </tr>)}</tbody></table></div> : <div className="empty-state dashboard-empty"><div className="empty-icon"><HouseIcon /></div><span className="eyebrow">A HOST'S FIRST LITTLE ADVENTURE</span><h3>Your next stay starts here</h3><p>Add a clear title, the neighbourhood, a nightly price, and one bright JPG or PNG photo (up to 2 MB). You can unlist a place anytime, then edit or delete it from this page.</p><Link to="/host/properties/new" className="button button-dark">Add your first stay <ArrowRight size={16} /></Link><details className="host-first-tip"><summary>Quick tips for adding a stay</summary><p>Use a computer's file picker or tap the photo area on your phone. Photos stay within your own secure host folder. Keep the title and neighbourhood clear so guests can find your place.</p></details></div>}
     </section>
   </div>
 }
@@ -274,13 +276,13 @@ function PropertyFormPage() {
   return <div className="page-wrap editor-page">
     <Link to="/host" className="back-link"><ArrowLeft size={16} /> Host dashboard</Link>
     <div className="editor-layout">
-      <div className="editor-copy"><span className="eyebrow">THE DETAILS MAKE IT</span><h1>{editing ? <>Make it<br /><em>yours.</em></> : <>A little place<br />to call <em>yours.</em></>}</h1><p>Every lovely stay starts with a few good details. Tell guests what makes yours special.</p><div className="editor-tip"><Sparkles size={16} /><span>Thoughtful photos help guests picture themselves there.</span></div></div>
+      <div className="editor-copy"><span className="eyebrow">THE DETAILS MAKE IT</span><h1>{editing ? <>Make it<br /><em>yours.</em></> : <>A little place<br />to call <em>yours.</em></>}</h1><p>Every lovely stay starts with a few good details. Tell guests what makes yours special.</p><div className="editor-story"><span className="eyebrow">FROM YOUR PLACE TO THEIR NEXT STORY</span><ol><li><span>01</span><div><strong>Give it a name</strong><small>Tell guests which stay they’ll remember.</small></div></li><li><span>02</span><div><strong>Set the scene</strong><small>Add your neighbourhood and nightly rate.</small></div></li><li><span>03</span><div><strong>Open the door</strong><small>Share a bright JPG or PNG up to 2 MB.</small></div></li></ol></div><div className="editor-tip"><Sparkles size={16} /><span>Guests can discover your story as soon as your listing is live.</span></div></div>
       <form className="editor-card" onSubmit={submit}>
         <div className="editor-card-heading"><span className="eyebrow">{editing ? 'TUNE YOUR LISTING' : 'YOUR NEW LISTING'}</span><h2>{editing ? 'Edit your stay' : 'Add a stay'}</h2><p>Fill in the essentials. You can update these anytime.</p></div>
         {error && <Notice>{error}</Notice>}
-        <label className="form-field"><span>PROPERTY TITLE</span><input required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. The Sunday House" /></label>
-        <label className="form-field"><span>LOCATION</span><div className="input-with-icon"><MapPin size={16} /><input required maxLength={160} value={location} onChange={e => setLocation(e.target.value)} placeholder="City, neighbourhood or area" /></div></label>
-        <label className="form-field"><span>PRICE PER NIGHT (₦)</span><div className="input-with-icon price-edit-icon"><span>₦</span><input type="number" min="1" step="0.01" required value={price} onChange={e => setPrice(e.target.value)} placeholder="0.00" /></div></label>
+        <label className="form-field"><span>PROPERTY TITLE</span><input required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. The Sunday House" aria-describedby="property-title-tip" /><small id="property-title-tip" className="field-tip">Give guests a memorable name for your place.</small></label>
+        <label className="form-field"><span>LOCATION</span><div className="input-with-icon"><MapPin size={16} /><input required maxLength={160} value={location} onChange={e => setLocation(e.target.value)} placeholder="City, neighbourhood or area" aria-describedby="property-location-tip" /></div><small id="property-location-tip" className="field-tip">A neighbourhood or city helps guests find your listing.</small></label>
+        <label className="form-field"><span>PRICE PER NIGHT (₦)</span><div className="input-with-icon price-edit-icon"><span>₦</span><input type="number" min="1" step="0.01" required value={price} onChange={e => setPrice(e.target.value)} placeholder="0.00" /></div><small className="field-tip">Set your nightly rate. The guest's total is calculated from their dates.</small></label>
         <label className={`upload-zone ${imageFile || imageUrl ? 'has-image' : ''}`} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); chooseImage(event.dataTransfer.files[0]) }}>
           {imagePreviewUrl ? <img src={imagePreviewUrl} alt={imageFile ? 'Selected property preview' : 'Current property'} /> : <><span className="upload-icon"><Upload size={19} /></span><strong>Drop a lovely photo here</strong><span>JPG or PNG · up to 2 MB</span></>}
           <input type="file" accept="image/jpeg,image/png" onChange={e => chooseImage(e.target.files?.[0])} />
@@ -298,7 +300,7 @@ function AccountPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [mode, setMode] = useState<'signin' | 'signup'>(searchParams.get('mode') === 'signup' ? 'signup' : 'signin')
-  const [selectedRole, setSelectedRole] = useState<UserRole>('guest')
+  const [selectedRole, setSelectedRole] = useState<UserRole>(searchParams.get('role') === 'host' ? 'host' : 'guest')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
@@ -361,10 +363,10 @@ function AccountPage() {
     {loadingBookings ? <Loading label="Gathering your bookings…" /> : bookings.length ? <div className="booking-list">{bookings.map(booking => <article className="booking-row" key={booking.id}>
       <div className="booking-property-thumb">{booking.property?.image_url ? <img src={booking.property.image_url} alt="" /> : <div className="photo-placeholder"><span>tk</span></div>}</div>
       <div className="booking-details"><span className={`status-pill ${booking.status === 'Active' ? 'status-live' : 'status-paused'}`}><span />{booking.status}</span><h3>{booking.property?.title ?? 'A lovely stay'}</h3><span className="muted-line"><MapPin size={13} /> {booking.property?.location}</span>{role === 'host' && <span className="guest-name"><Users size={13} /> Guest: {booking.guest_name}</span>}</div>
-      <div className="booking-dates"><span>CHECK IN <strong>{booking.check_in}</strong></span><span>CHECK OUT <strong>{booking.check_out}</strong></span></div>
+      <div className="booking-dates"><span>CHECK IN <strong>{formatBookingDate(booking.check_in)}</strong></span><span>CHECK OUT <strong>{formatBookingDate(booking.check_out)}</strong></span></div>
       <div className="booking-total"><span>TOTAL</span><strong>{formatPrice(booking.total_price)}</strong></div>
       {role === 'guest' && booking.status === 'Active' && <div className="booking-actions">{editingId === booking.id ? <div className="inline-date-edit"><input aria-label="New check-in" type="date" min={today} value={editCheckIn} onChange={e => setEditCheckIn(e.target.value)} /><input aria-label="New check-out" type="date" min={editCheckIn || today} value={editCheckOut} onChange={e => setEditCheckOut(e.target.value)} /><button className="button button-dark button-small" onClick={() => void changeDates(booking)}>Save</button><button className="text-button" onClick={() => setEditingId(null)}>Cancel</button></div> : <><button className="button button-outline button-small" onClick={() => { setEditingId(booking.id); setEditCheckIn(booking.check_in); setEditCheckOut(booking.check_out) }}>Change dates</button><button className="text-button delete-action" onClick={() => void cancel(booking)}>Cancel booking</button></>}</div>}
-    </article>)}</div> : <div className="empty-state"><div className="empty-icon"><CalendarDays size={22} /></div><h3>{role === 'host' ? 'No bookings just yet' : 'Your next getaway is waiting'}</h3><p>{role === 'host' ? 'Guest reservations will show up here.' : 'The best kind of plans start with a lovely place.'}</p>{role === 'guest' && <Link to="/" className="button button-dark">Explore stays <ArrowRight size={16} /></Link>}</div>}
+    </article>)}</div> : <div className="empty-state bookings-empty"><div className="empty-icon"><CalendarDays size={22} /></div><span className="eyebrow">{role === 'host' ? 'THE GUEST BOOK IS OPEN' : 'YOUR NEXT STORY STARTS HERE'}</span><h3>{role === 'host' ? 'No bookings just yet' : 'Your next getaway is waiting'}</h3><p>{role === 'host' ? 'Keep your places listed so guests can discover them. New reservations for your own properties will appear here.' : 'Search for a place, choose your dates, and see your full nightly total before you book. After booking, come back here to change dates or cancel.'}</p>{role === 'guest' && <><Link to="/" className="button button-dark">Explore stays <ArrowRight size={16} /></Link><details className="host-first-tip"><summary>What happens after I book?</summary><p>Your reservation shows up here right away. Choose “Change dates” to pick a different available stay, or “Cancel booking” if your plans change. Overlapping dates are automatically refused.</p></details></>}</div>}
   </div>
 
   return <div className="page-wrap auth-page">
@@ -372,11 +374,11 @@ function AccountPage() {
     <section className="auth-main"><form className="auth-card" onSubmit={authenticate}>
       <div className="auth-tabs"><button type="button" className={mode === 'signin' ? 'is-selected' : ''} onClick={() => { setMode('signin'); setNotice(null) }}>Sign in</button><button type="button" className={mode === 'signup' ? 'is-selected' : ''} onClick={() => { setMode('signup'); setNotice(null) }}>Create account</button></div>
       <div className="auth-heading"><span className="eyebrow">{mode === 'signin' ? 'YOUR LITTLE CORNER OF THE WORLD' : 'LET THE GOOD DAYS BEGIN'}</span><h2>{mode === 'signin' ? 'Welcome back.' : 'Let’s get to know you.'}</h2><p>{mode === 'signin' ? 'Pick up right where you left off.' : 'A couple of details and you’re in.'}</p></div>
-      {!configured && <Notice>Connect your Supabase project to enable accounts. Add your project URL and anon key to <code>.env</code>.</Notice>}
+      {!configured && <Notice>Connect your Supabase project to enable accounts. Copy <code>.env.example</code> to <code>.env</code>, add your Supabase URL and anon key, then run <code>supabase/schema.sql</code> in the Supabase SQL Editor.</Notice>}
       {notice && <Notice kind={notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
       {mode === 'signup' && <>
-        <label className="form-field"><span>YOUR NAME</span><input required value={name} onChange={e => setName(e.target.value)} placeholder="What should we call you?" maxLength={100} /></label>
-        <div className="role-picker"><span className="field-caption">I’M HERE TO…</span><div><button type="button" className={selectedRole === 'guest' ? 'role-option selected' : 'role-option'} onClick={() => setSelectedRole('guest')}><span className="role-option-icon">⌂</span><span><strong>Find a stay</strong><small>I'm a guest</small></span>{selectedRole === 'guest' && <Check size={16} />}</button><button type="button" className={selectedRole === 'host' ? 'role-option selected' : 'role-option'} onClick={() => setSelectedRole('host')}><span className="role-option-icon">✳</span><span><strong>Share my place</strong><small>I'm a host</small></span>{selectedRole === 'host' && <Check size={16} />}</button></div></div>
+        <label className="form-field"><span>YOUR NAME</span><input required value={name} onChange={e => setName(e.target.value)} placeholder="What should we call you?" maxLength={100} /><small className="field-tip">First, choose whether you're here to find a stay or share your place.</small></label>
+        <fieldset className="role-picker"><legend className="field-caption">I’M HERE TO…</legend><div><button type="button" className={selectedRole === 'guest' ? 'role-option selected' : 'role-option'} aria-pressed={selectedRole === 'guest'} onClick={() => setSelectedRole('guest')}><span className="role-option-icon">⌂</span><span><strong>Find a stay</strong><small>I'm a guest</small></span>{selectedRole === 'guest' && <Check size={16} />}</button><button type="button" className={selectedRole === 'host' ? 'role-option selected' : 'role-option'} aria-pressed={selectedRole === 'host'} onClick={() => setSelectedRole('host')}><span className="role-option-icon">✳</span><span><strong>Share my place</strong><small>I'm a host</small></span>{selectedRole === 'host' && <Check size={16} />}</button></div></fieldset>
       </>}
       <label className="form-field"><span>EMAIL ADDRESS</span><input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label>
       <label className="form-field"><span>PASSWORD</span><input required type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'} /></label>

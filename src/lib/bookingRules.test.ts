@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookingTodayUtc, calculateTotal, nightsBetween, validateBookingDates, validatePropertyImage } from './bookingRules'
+import { bookingTodayUtc, calculateTotal, formatBookingDate, nightsBetween, validateBookingDates, validatePropertyImage } from './bookingRules'
 import { getErrorMessage } from './types'
 
 describe('booking date rules', () => {
@@ -24,6 +24,11 @@ describe('booking date rules', () => {
 
   it('uses the same UTC date as the API and database', () => {
     expect(bookingTodayUtc(new Date('2028-02-29T23:15:00.000Z'))).toBe('2028-02-29')
+  })
+
+  it('formats booking dates clearly and safely across timezones', () => {
+    expect(formatBookingDate('2028-02-29')).toBe('29 Feb 2028')
+    expect(formatBookingDate('not-a-date')).toBe('not-a-date')
   })
 })
 

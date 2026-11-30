@@ -30,6 +30,17 @@ export function nightsBetween(checkIn: string, checkOut: string): number {
   return (end - start) / 86_400_000
 }
 
+export function formatBookingDate(value: string): string {
+  const timestamp = parseDate(value)
+  if (timestamp === null) return value
+  return new Intl.DateTimeFormat('en-NG', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(timestamp)
+}
+
 export function validateBookingDates(checkIn: string, checkOut: string, today = bookingTodayUtc()): string | null {
   if (parseDate(checkIn) === null || parseDate(checkOut) === null) {
     return 'Enter valid check-in and check-out dates.'
