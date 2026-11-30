@@ -5,7 +5,7 @@ import { Layout } from './components/Layout'
 import { useAuth } from './lib/auth'
 import { cancelBooking, createBooking, getBookings, getProperty, hostProperties, listProperties, removeProperty, saveProperty, updateBookingDates, uploadPropertyImage } from './lib/data'
 import { formatPrice, getErrorMessage, type Booking, type Property, type UserRole } from './lib/types'
-import { calculateTotal, localDateString, nightsBetween, validateBookingDates, validatePropertyImage } from './lib/bookingRules'
+import { bookingTodayUtc, calculateTotal, nightsBetween, validateBookingDates, validatePropertyImage } from './lib/bookingRules'
 import { supabase } from './lib/supabase'
 
 function Notice({ children, kind = 'error', onClose }: { children: ReactNode; kind?: 'error' | 'success'; onClose?: () => void }) {
@@ -113,7 +113,7 @@ function PropertyPage() {
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState<{ text: string; kind: 'success' | 'error' } | null>(null)
-  const today = localDateString()
+  const today = bookingTodayUtc()
 
   useEffect(() => {
     setLoading(true)
@@ -258,6 +258,18 @@ function PropertyFormPage() {
     finally { setBusy(false) }
   }
 
+  function chooseImage(file: File | undefined) {
+    if (!file) return
+    const imageError = validatePropertyImage(file)
+    if (imageError) {
+      setError(imageError)
+      setImageFile(null)
+      return
+    }
+    setError('')
+    setImageFile(file)
+  }
+
   if (loading) return <div className="page-wrap"><Loading label="Opening your listing…" /></div>
   return <div className="page-wrap editor-page">
     <Link to="/host" className="back-link"><ArrowLeft size={16} /> Host dashboard</Link>
@@ -269,9 +281,9 @@ function PropertyFormPage() {
         <label className="form-field"><span>PROPERTY TITLE</span><input required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. The Sunday House" /></label>
         <label className="form-field"><span>LOCATION</span><div className="input-with-icon"><MapPin size={16} /><input required maxLength={160} value={location} onChange={e => setLocation(e.target.value)} placeholder="City, neighbourhood or area" /></div></label>
         <label className="form-field"><span>PRICE PER NIGHT (₦)</span><div className="input-with-icon price-edit-icon"><span>₦</span><input type="number" min="1" step="0.01" required value={price} onChange={e => setPrice(e.target.value)} placeholder="0.00" /></div></label>
-        <label className={`upload-zone ${imageFile || imageUrl ? 'has-image' : ''}`}>
+        <label className={`upload-zone ${imageFile || imageUrl ? 'has-image' : ''}`} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); chooseImage(event.dataTransfer.files[0]) }}>
           {imagePreviewUrl ? <img src={imagePreviewUrl} alt={imageFile ? 'Selected property preview' : 'Current property'} /> : <><span className="upload-icon"><Upload size={19} /></span><strong>Drop a lovely photo here</strong><span>JPG or PNG · up to 2 MB</span></>}
-          <input type="file" accept="image/jpeg,image/png" onChange={e => { const selected = e.target.files?.[0] ?? null; setImageFile(selected); if (selected && (selected.size > 2 * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(selected.type))) setError('Choose a JPG or PNG image up to 2 MB.') }} />
+          <input type="file" accept="image/jpeg,image/png" onChange={e => chooseImage(e.target.files?.[0])} />
           {(imageFile || imageUrl) && <span className="replace-image">Change photo <Upload size={14} /></span>}
         </label>
         <label className="checkbox-row"><input type="checkbox" checked={isListed} onChange={e => setIsListed(e.target.checked)} /><span><strong>Show this stay in search</strong><small>Guests can discover and book your listing.</small></span><ChevronDown size={16} /></label>
@@ -297,7 +309,7 @@ function AccountPage() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editCheckIn, setEditCheckIn] = useState('')
   const [editCheckOut, setEditCheckOut] = useState('')
-  const today = localDateString()
+  const today = bookingTodayUtc()
 
   async function loadBookings() {
     if (!user || !role) return

@@ -9,7 +9,7 @@ create table if not exists public.properties (
   title text not null constraint properties_title_valid check (char_length(btrim(title)) between 1 and 120),
   location text not null constraint properties_location_valid check (char_length(btrim(location)) between 1 and 160),
   price_per_night numeric(12, 2) not null constraint properties_price_positive check (price_per_night > 0),
-  image_url text,
+  image_url text not null,
   is_listed boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -18,7 +18,7 @@ create table if not exists public.bookings (
   id uuid primary key default gen_random_uuid(),
   property_id uuid not null references public.properties(id) on delete cascade,
   guest_id uuid not null references auth.users(id) on delete cascade,
-  guest_name text not null check (char_length(btrim(guest_name)) between 1 and 100),
+  guest_name text not null constraint bookings_guest_name_valid check (char_length(btrim(guest_name)) between 1 and 100),
   check_in date not null,
   check_out date not null,
   total_price numeric(14, 2) not null default 0,
@@ -36,6 +36,56 @@ create index if not exists properties_host_id_idx on public.properties(host_id);
 create index if not exists properties_browse_idx on public.properties(is_listed, price_per_night);
 create index if not exists bookings_guest_id_idx on public.bookings(guest_id);
 create index if not exists bookings_property_id_idx on public.bookings(property_id);
+
+create or replace function public.validate_property_image()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  image_path text;
+  stored_image_exists boolean;
+begin
+  image_path := regexp_replace(
+    new.image_url,
+    '^https?://[^/]+/storage/v1/object/public/property-images/',
+    ''
+  );
+  if image_path = new.image_url
+    or image_path !~ (
+      '^' || new.host_id::text || '/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}[.](jpg|png)$'
+    ) then
+    raise exception 'Choose a JPG or PNG image uploaded to your own property-images folder.'
+      using errcode = '23514', constraint = 'properties_image_storage_valid';
+  end if;
+
+  select exists (
+    select 1
+    from storage.objects o
+    where o.bucket_id = 'property-images'
+      and o.name = image_path
+      and o.metadata ->> 'mimetype' in ('image/jpeg', 'image/png')
+      and case
+        when o.metadata ->> 'size' ~ '^[0-9]+$'
+          then (o.metadata ->> 'size')::bigint <= 2097152
+        else false
+      end
+  ) into stored_image_exists;
+
+  if not stored_image_exists then
+    raise exception 'Upload a JPG or PNG image up to 2 MB before saving the property.'
+      using errcode = '23514', constraint = 'properties_image_storage_valid';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists validate_property_image on public.properties;
+create trigger validate_property_image
+  before insert or update of image_url, host_id on public.properties
+  for each row execute function public.validate_property_image();
 
 -- The role is copied into server-managed app_metadata during signup. Clients cannot
 -- alter app_metadata, so an account cannot promote itself by editing user_metadata.

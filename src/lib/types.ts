@@ -57,6 +57,8 @@ export function getErrorMessage(error: unknown): string {
   if (details.includes('properties_price_positive')) return 'Please enter a nightly price greater than zero.'
   if (details.includes('properties_title_valid')) return 'Property title is required and must be 120 characters or fewer.'
   if (details.includes('properties_location_valid')) return 'Property location is required and must be 160 characters or fewer.'
+  if (details.includes('properties_image_storage_valid')) return 'Upload a JPG or PNG image up to 2 MB before saving the property.'
+  if (details.includes('bookings_guest_name_valid')) return 'Guest name is required and must be 100 characters or fewer.'
   if (details.includes('row-level security')) return 'You do not have permission to make that change.'
   return message || 'Something went wrong. Please try again.'
 }

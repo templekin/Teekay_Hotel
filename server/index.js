@@ -1,7 +1,7 @@
 import 'dotenv/config'
 import { existsSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
 import { createClient } from '@supabase/supabase-js'
@@ -12,7 +12,7 @@ import {
   validatePropertyInput,
 } from './propertyValidation.js'
 
-const app = express()
+export const app = express()
 const port = Number(process.env.API_PORT ?? 3001)
 const supabaseUrl = process.env.VITE_SUPABASE_URL
 const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY
@@ -41,6 +41,21 @@ function apiError(res, error) {
   }
   if (details.includes('bookings_dates_valid')) {
     return res.status(400).json({ error: 'Check-in cannot be in the past and check-out must be after check-in.' })
+  }
+  if (details.includes('properties_image_storage_valid')) {
+    return res.status(400).json({ error: 'Upload a JPG or PNG image up to 2 MB to your property-images folder before saving.' })
+  }
+  if (details.includes('properties_title_valid')) {
+    return res.status(400).json({ error: 'Property title is required and must be 120 characters or fewer.' })
+  }
+  if (details.includes('properties_location_valid')) {
+    return res.status(400).json({ error: 'Property location is required and must be 160 characters or fewer.' })
+  }
+  if (details.includes('properties_price_positive')) {
+    return res.status(400).json({ error: 'Price per night must be greater than zero.' })
+  }
+  if (details.includes('bookings_guest_name_valid')) {
+    return res.status(400).json({ error: 'Guest name is required and must be 100 characters or fewer.' })
   }
   if (message.includes('This property is not available for booking')) {
     return res.status(409).json({ error: 'This property is no longer available for booking.' })
@@ -268,14 +283,17 @@ if (existsSync(join(dist, 'index.html'))) {
 }
 
 const server = createServer(app)
-server.listen(port, () => {
-  console.log(`Teekay API listening on http://localhost:${port}`)
-  if (!configured) console.warn('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.')
-})
 
-function shutdown() {
-  server.close(() => process.exit(0))
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  server.listen(port, () => {
+    console.log(`Teekay API listening on http://localhost:${port}`)
+    if (!configured) console.warn('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.')
+  })
+
+  function shutdown() {
+    server.close(() => process.exit(0))
+  }
+
+  process.on('SIGINT', shutdown)
+  process.on('SIGTERM', shutdown)
 }
-
-process.on('SIGINT', shutdown)
-process.on('SIGTERM', shutdown)

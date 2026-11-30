@@ -19,11 +19,8 @@ function parseDate(value: string): number | null {
   return timestamp
 }
 
-export function localDateString(date = new Date()): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+export function bookingTodayUtc(date = new Date()): string {
+  return date.toISOString().slice(0, 10)
 }
 
 export function nightsBetween(checkIn: string, checkOut: string): number {
@@ -33,7 +30,7 @@ export function nightsBetween(checkIn: string, checkOut: string): number {
   return (end - start) / 86_400_000
 }
 
-export function validateBookingDates(checkIn: string, checkOut: string, today = localDateString()): string | null {
+export function validateBookingDates(checkIn: string, checkOut: string, today = bookingTodayUtc()): string | null {
   if (parseDate(checkIn) === null || parseDate(checkOut) === null) {
     return 'Enter valid check-in and check-out dates.'
   }

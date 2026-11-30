@@ -1,0 +1,275 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({
+  createClient: vi.fn(),
+  getUser: vi.fn(),
+  from: vi.fn(),
+  queryResult: { data: null, error: null },
+  calls: [],
+}))
+
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: mocks.createClient,
+}))
+
+process.env.VITE_SUPABASE_URL = 'https://shortlets.supabase.co'
+process.env.VITE_SUPABASE_ANON_KEY = 'test-anon-key'
+
+class QueryStub {
+  constructor(table) {
+    this.table = table
+  }
+
+  add(method, ...values) {
+    mocks.calls.push({ table: this.table, method, values })
+    return this
+  }
+
+  select(...values) { return this.add('select', ...values) }
+  insert(...values) { return this.add('insert', ...values) }
+  update(...values) { return this.add('update', ...values) }
+  delete(...values) { return this.add('delete', ...values) }
+  eq(...values) { return this.add('eq', ...values) }
+  order(...values) { return this.add('order', ...values) }
+  ilike(...values) { return this.add('ilike', ...values) }
+  lte(...values) { return this.add('lte', ...values) }
+  single() { return Promise.resolve(mocks.queryResult) }
+  maybeSingle() { return Promise.resolve(mocks.queryResult) }
+
+  then(onFulfilled, onRejected) {
+    return Promise.resolve(mocks.queryResult).then(onFulfilled, onRejected)
+  }
+}
+
+const users = {
+  'host-token': { id: 'c7368379-911f-4d85-9ee3-a81d0263cf93', app_metadata: { role: 'host' } },
+  'guest-token': { id: 'c7368379-911f-4d85-9ee3-a81d0263cf94', app_metadata: { role: 'guest' } },
+}
+
+let server
+let baseUrl
+
+beforeAll(async () => {
+  mocks.getUser.mockImplementation(async token => {
+    const user = users[token]
+    return user
+      ? { data: { user }, error: null }
+      : { data: { user: null }, error: { message: 'Invalid access token' } }
+  })
+  mocks.from.mockImplementation(table => new QueryStub(table))
+  mocks.createClient.mockImplementation(() => ({
+    auth: { getUser: mocks.getUser },
+    from: mocks.from,
+  }))
+
+  const { app } = await import('./index.js')
+  server = app.listen(0)
+  await new Promise((resolve, reject) => {
+    server.once('listening', resolve)
+    server.once('error', reject)
+  })
+  baseUrl = `http://127.0.0.1:${server.address().port}`
+})
+
+afterAll(async () => {
+  if (server) await new Promise(resolve => server.close(resolve))
+})
+
+beforeEach(() => {
+  mocks.calls.length = 0
+  mocks.queryResult = { data: null, error: null }
+  mocks.getUser.mockClear()
+  mocks.from.mockClear()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+async function request(path, { method = 'GET', token, body } = {}) {
+  const headers = {}
+  if (token) headers.Authorization = `Bearer ${token}`
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  return {
+    status: response.status,
+    body: response.status === 204 ? null : await response.json(),
+  }
+}
+
+const propertyId = 'c7368379-911f-4d85-9ee3-a81d0263cf95'
+const propertyImage = `https://shortlets.supabase.co/storage/v1/object/public/property-images/${users['host-token'].id}/stay.png`
+const validProperty = {
+  title: 'The Sunday House',
+  location: 'Lagos',
+  price_per_night: 85000,
+  image_url: propertyImage,
+  is_listed: true,
+}
+const validBooking = {
+  property_id: propertyId,
+  guest_name: 'Ada Guest',
+  check_in: '2099-06-10',
+  check_out: '2099-06-12',
+}
+
+describe('REST API authentication and roles', () => {
+  it('reports the live API health and Supabase setup state', async () => {
+    expect(await request('/api/health')).toEqual({
+      status: 200,
+      body: { ok: true, supabaseConfigured: true },
+    })
+  })
+
+  it('requires an authenticated Supabase session for protected routes', async () => {
+    expect(await request('/api/properties?mine=true')).toMatchObject({ status: 401 })
+    expect(await request('/api/bookings')).toMatchObject({ status: 401 })
+    expect(await request('/api/bookings', { token: 'invalid-token' })).toMatchObject({ status: 401 })
+  })
+
+  it('blocks guests from every host-only property write', async () => {
+    const headers = { token: 'guest-token' }
+    expect(await request('/api/properties', { ...headers, method: 'POST', body: validProperty })).toMatchObject({ status: 403 })
+    expect(await request(`/api/properties/${propertyId}`, { ...headers, method: 'PATCH', body: { title: 'Changed' } })).toMatchObject({ status: 403 })
+    expect(await request(`/api/properties/${propertyId}`, { ...headers, method: 'DELETE' })).toMatchObject({ status: 403 })
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
+
+  it('blocks hosts from creating or changing guest bookings', async () => {
+    const headers = { token: 'host-token' }
+    expect(await request('/api/bookings', { ...headers, method: 'POST', body: validBooking })).toMatchObject({ status: 403 })
+    expect(await request(`/api/bookings/${propertyId}`, { ...headers, method: 'PATCH', body: { check_in: '2099-06-10', check_out: '2099-06-12' } })).toMatchObject({ status: 403 })
+    expect(await request(`/api/bookings/${propertyId}`, { ...headers, method: 'DELETE' })).toMatchObject({ status: 403 })
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
+})
+
+describe('property CRUD endpoints', () => {
+  it('validates new property fields and does not trust a client-supplied host ID', async () => {
+    const missingLocation = await request('/api/properties', {
+      method: 'POST',
+      token: 'host-token',
+      body: { ...validProperty, location: '' },
+    })
+    expect(missingLocation).toMatchObject({ status: 400, body: { error: expect.stringMatching(/Location is required/) } })
+
+    const spoofedOwner = await request('/api/properties', {
+      method: 'POST',
+      token: 'host-token',
+      body: { ...validProperty, host_id: users['guest-token'].id },
+    })
+    expect(spoofedOwner).toMatchObject({ status: 400, body: { error: expect.stringMatching(/Unsupported/) } })
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
+
+  it('creates properties with the verified host ID, never a body-supplied owner', async () => {
+    mocks.queryResult = { data: { id: propertyId, host_id: users['host-token'].id, ...validProperty }, error: null }
+    expect(await request('/api/properties', { method: 'POST', token: 'host-token', body: validProperty })).toMatchObject({ status: 201 })
+    expect(mocks.calls.find(call => call.method === 'insert')).toEqual({
+      table: 'properties',
+      method: 'insert',
+      values: [{ ...validProperty, host_id: users['host-token'].id }],
+    })
+  })
+
+  it('returns only listings selected by supported browse filters', async () => {
+    mocks.queryResult = { data: [], error: null }
+    expect(await request('/api/properties?location=Lagos&max_price=90000')).toMatchObject({ status: 200, body: [] })
+    expect(mocks.calls).toContainEqual({ table: 'properties', method: 'eq', values: ['is_listed', true] })
+    expect(mocks.calls).toContainEqual({ table: 'properties', method: 'ilike', values: ['location', '%Lagos%'] })
+    expect(mocks.calls).toContainEqual({ table: 'properties', method: 'lte', values: ['price_per_night', 90000] })
+  })
+
+  it('rejects deleting a listed property and requires a valid property ID', async () => {
+    mocks.queryResult = { data: { id: propertyId, is_listed: true }, error: null }
+    expect(await request(`/api/properties/${propertyId}`, { method: 'DELETE', token: 'host-token' })).toMatchObject({ status: 409 })
+    expect(mocks.calls.some(call => call.method === 'delete')).toBe(false)
+    expect(await request('/api/properties/not-a-uuid')).toMatchObject({ status: 400 })
+  })
+
+  it('deletes only an unlisted property owned by the authenticated host', async () => {
+    mocks.queryResult = { data: { id: propertyId, is_listed: false }, error: null }
+    expect(await request(`/api/properties/${propertyId}`, { method: 'DELETE', token: 'host-token' })).toMatchObject({ status: 204, body: null })
+    expect(mocks.calls).toContainEqual({ table: 'properties', method: 'eq', values: ['host_id', users['host-token'].id] })
+    expect(mocks.calls.find(call => call.method === 'delete')).toEqual({ table: 'properties', method: 'delete', values: [] })
+  })
+})
+
+describe('booking CRUD endpoints', () => {
+  it('validates booking dates and does not trust a client-supplied guest ID', async () => {
+    const invalidDates = await request('/api/bookings', {
+      method: 'POST',
+      token: 'guest-token',
+      body: { ...validBooking, check_out: validBooking.check_in },
+    })
+    expect(invalidDates).toMatchObject({ status: 400, body: { error: expect.stringMatching(/after check-in/) } })
+
+    const spoofedOwner = await request('/api/bookings', {
+      method: 'POST',
+      token: 'guest-token',
+      body: { ...validBooking, guest_id: users['host-token'].id },
+    })
+    expect(spoofedOwner).toMatchObject({ status: 400, body: { error: expect.stringMatching(/Unsupported/) } })
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
+
+  it('creates a booking for the verified guest only', async () => {
+    mocks.queryResult = { data: { id: propertyId, guest_id: users['guest-token'].id, ...validBooking }, error: null }
+    expect(await request('/api/bookings', { method: 'POST', token: 'guest-token', body: validBooking })).toMatchObject({ status: 201 })
+    expect(mocks.calls.find(call => call.method === 'insert')).toEqual({
+      table: 'bookings',
+      method: 'insert',
+      values: [{ ...validBooking, guest_id: users['guest-token'].id }],
+    })
+  })
+
+  it('turns the database overlap constraint into a useful HTTP 409', async () => {
+    mocks.queryResult = { data: null, error: { code: '23P01', message: 'conflicting key value violates exclusion constraint' } }
+    expect(await request('/api/bookings', { method: 'POST', token: 'guest-token', body: validBooking })).toMatchObject({
+      status: 409,
+      body: { error: expect.stringMatching(/already booked/) },
+    })
+  })
+
+  it('patches booking dates only and uses the verified guest ID', async () => {
+    mocks.queryResult = { data: { id: propertyId, guest_id: users['guest-token'].id }, error: null }
+    const patch = { check_in: '2099-06-11', check_out: '2099-06-13' }
+    expect(await request(`/api/bookings/${propertyId}`, { method: 'PATCH', token: 'guest-token', body: patch })).toMatchObject({ status: 200 })
+    expect(mocks.calls.find(call => call.method === 'update')).toEqual({ table: 'bookings', method: 'update', values: [patch] })
+    expect(mocks.calls).toContainEqual({ table: 'bookings', method: 'eq', values: ['guest_id', users['guest-token'].id] })
+  })
+
+  it('reads bookings according to the authenticated role and owner', async () => {
+    mocks.queryResult = { data: [], error: null }
+    expect(await request('/api/bookings', { token: 'guest-token' })).toMatchObject({ status: 200, body: [] })
+    expect(mocks.calls).toContainEqual({ table: 'bookings', method: 'eq', values: ['guest_id', users['guest-token'].id] })
+
+    mocks.calls.length = 0
+    expect(await request('/api/bookings', { token: 'host-token' })).toMatchObject({ status: 200, body: [] })
+    expect(mocks.calls).toContainEqual({ table: 'bookings', method: 'eq', values: ['property.host_id', users['host-token'].id] })
+  })
+
+  it('rechecks the no-overlap constraint when a guest changes booking dates', async () => {
+    mocks.queryResult = { data: null, error: { code: '23P01', message: 'conflicting key value violates exclusion constraint' } }
+    expect(await request(`/api/bookings/${propertyId}`, {
+      method: 'PATCH',
+      token: 'guest-token',
+      body: { check_in: '2099-06-11', check_out: '2099-06-13' },
+    })).toMatchObject({ status: 409, body: { error: expect.stringMatching(/already booked/) } })
+    expect(mocks.calls).toContainEqual({ table: 'bookings', method: 'eq', values: ['guest_id', users['guest-token'].id] })
+  })
+
+  it('cancels a booking without deleting its record', async () => {
+    mocks.queryResult = { data: { id: propertyId, status: 'Cancelled' }, error: null }
+    expect(await request(`/api/bookings/${propertyId}`, { method: 'DELETE', token: 'guest-token' })).toMatchObject({ status: 200 })
+    expect(mocks.calls.find(call => call.method === 'update')).toEqual({
+      table: 'bookings',
+      method: 'update',
+      values: [{ status: 'Cancelled' }],
+    })
+  })
+})

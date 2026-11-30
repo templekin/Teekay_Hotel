@@ -1,0 +1,36 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const schema = readFileSync(fileURLToPath(new URL('./schema.sql', import.meta.url)), 'utf8')
+
+describe('Supabase schema contract', () => {
+  it('creates exactly the two project data tables with the required fields', () => {
+    const tables = [...schema.matchAll(/create table if not exists public\.([a-z_]+)/g)].map(match => match[1])
+    expect(tables).toEqual(['properties', 'bookings'])
+
+    for (const column of ['id uuid', 'host_id uuid', 'title text', 'location text', 'price_per_night numeric', 'image_url text', 'is_listed boolean', 'created_at timestamptz']) {
+      expect(schema).toContain(column)
+    }
+    for (const column of ['id uuid', 'property_id uuid', 'guest_id uuid', 'guest_name text', 'check_in date', 'check_out date', 'total_price numeric', "status text not null default 'Active'", 'created_at timestamptz']) {
+      expect(schema).toContain(column)
+    }
+  })
+
+  it('enforces user ownership, the two account roles, and active-booking conflict prevention', () => {
+    expect(schema).toContain("selected_role not in ('host', 'guest')")
+    expect(schema).toContain("new.guest_id <> auth.uid()")
+    expect(schema).toContain("public.shortlet_role()) = 'host'")
+    expect(schema).toContain("public.shortlet_role()) = 'guest'")
+    expect(schema).toContain("exclude using gist")
+    expect(schema).toContain("daterange(check_in, check_out, '[)') with &&")
+    expect(schema).toContain("where (status = 'Active')")
+  })
+
+  it('restricts images to stored JPG/PNG objects and limits the bucket to 2 MB', () => {
+    expect(schema).toContain("values ('property-images', 'property-images', true, 2097152, array['image/jpeg', 'image/png'])")
+    expect(schema).toContain("o.metadata ->> 'mimetype' in ('image/jpeg', 'image/png')")
+    expect(schema).toContain("properties_image_storage_valid")
+    expect(schema).toContain("(storage.foldername(name))[1] = (select auth.uid())::text")
+  })
+})

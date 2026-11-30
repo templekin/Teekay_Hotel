@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateTotal, localDateString, nightsBetween, validateBookingDates, validatePropertyImage } from './bookingRules'
+import { bookingTodayUtc, calculateTotal, nightsBetween, validateBookingDates, validatePropertyImage } from './bookingRules'
 import { getErrorMessage } from './types'
 
 describe('booking date rules', () => {
@@ -22,9 +22,8 @@ describe('booking date rules', () => {
     expect(validateBookingDates('2028-02-01', '2028-02-02', '2028-02-01')).toBeNull()
   })
 
-  it('formats the current local calendar date rather than the UTC date', () => {
-    const localDate = new Date(2028, 1, 29, 0, 15)
-    expect(localDateString(localDate)).toBe('2028-02-29')
+  it('uses the same UTC date as the API and database', () => {
+    expect(bookingTodayUtc(new Date('2028-02-29T23:15:00.000Z'))).toBe('2028-02-29')
   })
 })
 

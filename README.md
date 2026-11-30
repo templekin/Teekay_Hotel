@@ -57,7 +57,7 @@ Protected endpoints require `Authorization: Bearer <supabase-access-token>`. The
 - Signup's host/guest selection is copied into server-managed Supabase `app_metadata` by the auth trigger. RLS policies enforce roles and ownership; a client cannot grant itself host permissions by editing user metadata.
 - `properties` stores each host's listing. Public users can read listed stays; a host can only manage their own.
 - `bookings` stores the property, guest, dates, status, and database-calculated total. Guests can only read or manage their own; hosts can read bookings for their own properties.
-- PostgreSQL validates required property fields, positive nightly prices, booking dates, and names. A GiST exclusion constraint prevents overlapping active stays, including concurrent booking attempts. Booking totals are calculated by a database trigger rather than trusted from the browser.
+- PostgreSQL validates required property fields, positive nightly prices, uploaded Storage image ownership/type/size, booking dates, and guest names. A GiST exclusion constraint prevents overlapping active stays, including concurrent booking attempts. Booking totals are calculated by a database trigger rather than trusted from the browser.
 - A host must unlist a property before deleting it. Cancelling a booking sets its status to `Cancelled` so the row is retained.
 - The `property-images` Supabase Storage bucket accepts JPG/PNG up to 2 MB. Storage policies limit uploads and changes to a host's own folder.
 - The Supabase anon/publishable key is intended for browser use. Never put a service-role key in the frontend.
