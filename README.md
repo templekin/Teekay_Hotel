@@ -22,14 +22,14 @@ For a production-style local run, use `npm run build` followed by `npm start`. T
 | Explore stays (`/`) | Browse listed properties, search location, filter maximum nightly price. |
 | Stay details (`/properties/:id`) | Review a property, choose guest name and dates, see the live night count and total, and book. |
 | Host dashboard (`/host`) | Create, edit, list/unlist, and delete your own unlisted properties. |
-| Property editor (`/host/properties/new`, `/host/properties/:id/edit`) | Add or edit a property, upload up to 10 JPG/PNG images, and optionally add an MP4/WebM video. |
+| Property editor (`/host/properties/new`, `/host/properties/:id/edit`) | Add or edit a property, upload up to 50 JPG/PNG images, and optionally add an MP4/WebM video. |
 | Account and bookings (`/account`) | Sign up or sign in as a host/guest; guests manage their bookings, and hosts view reservations. |
 
 ## First time using the app?
 
 **As a guest:** choose **Create account → Find a stay**, confirm your email if Supabase asks, and sign in. On the home page, search by city or neighbourhood and enter an optional nightly budget. Open a stay, enter the guest name, choose check-in and check-out, and review the live total before booking. Use **My bookings** to change dates or cancel.
 
-**As a host:** choose **Create account → Share my place**, confirm your email if needed, and sign in. Choose **Add a stay**, fill in a clear title, location, and nightly price, and upload up to 10 JPG or PNG photos (2 MB each) and optionally one MP4 or WebM video (up to 50 MB). From **Host dashboard**, edit a listing, unlist it so it is hidden from search, or delete it. Hosts can remove only their own unlisted properties and can view bookings for their own listings.
+**As a host:** choose **Create account → Share my place**, confirm your email if needed, and sign in. Choose **Add a stay**, fill in a clear title, location, and nightly price, and upload up to 50 JPG or PNG photos (2 MB each) and optionally one MP4 or WebM video (up to 50 MB). From **Host dashboard**, edit a listing, unlist it so it is hidden from search, or delete it. Hosts can remove only their own unlisted properties and can view bookings for their own listings.
 
 On a computer, use the calendar controls or enter dates in the date fields; on a phone, tap each field to open its date picker. The site works with keyboard navigation: use **Tab** to move between controls and **Enter** or **Space** to activate buttons. The home page's **Your first stay, made simple** guide and the host dashboard's expandable tips explain the main steps in the interface.
 
@@ -59,7 +59,7 @@ Protected endpoints require `Authorization: Bearer <supabase-access-token>`. The
 - `bookings` stores the property, guest, dates, status, and database-calculated total. Guests can only read or manage their own; hosts can read bookings for their own properties.
 - PostgreSQL validates required property fields, positive nightly prices, uploaded Storage image ownership/type/size, booking dates, and guest names. A GiST exclusion constraint prevents overlapping active stays, including concurrent booking attempts. Booking totals are calculated by a database trigger rather than trusted from the browser.
 - A host must unlist a property before deleting it. Cancelling a booking sets its status to `Cancelled` so the row is retained.
-- The `property-images` bucket accepts up to 10 JPG/PNG photos per property (2 MB each), and `property-videos` accepts one MP4/WebM video (up to 50 MB). Storage policies limit uploads and changes to a host's own folder.
+- The `property-images` bucket accepts up to 50 JPG/PNG photos per property (2 MB each), and `property-videos` accepts one MP4/WebM video (up to 50 MB). Storage policies limit uploads and changes to a host's own folder.
 - The Supabase anon/publishable key is intended for browser use. Never put a service-role key in the frontend.
 
 ## Acceptance checklist

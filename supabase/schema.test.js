@@ -34,7 +34,7 @@ describe('Supabase schema contract', () => {
     expect(schema).toContain("(storage.foldername(name))[1] = (select auth.uid())::text")
     expect(schema).toContain("values ('property-videos', 'property-videos', true, 52428800, array['video/mp4', 'video/webm'])")
     expect(schema).toContain("o.metadata ->> 'mimetype' in ('video/mp4', 'video/webm')")
-    expect(schema).toContain("cardinality(new.image_urls) not between 1 and 10")
+    expect(schema).toContain("cardinality(new.image_urls) not between 1 and 50")
     expect(schema).toContain('"Hosts can upload their own property videos"')
     expect(schema).toContain('"Hosts can delete their own property videos"')
   })

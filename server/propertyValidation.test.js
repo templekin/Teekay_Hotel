@@ -51,8 +51,11 @@ describe('property API input', () => {
     }, { hostId, supabaseUrl })).toMatchObject({
       value: { image_url: property.image_url, image_urls: [property.image_url, secondImage], video_url: video },
     })
-    expect(validatePropertyInput({ ...property, image_urls: [] }, { hostId, supabaseUrl }).error).toMatch(/between 1 and 10/)
-    expect(validatePropertyInput({ ...property, image_urls: Array(11).fill(property.image_url) }, { hostId, supabaseUrl }).error).toMatch(/between 1 and 10/)
+    expect(validatePropertyInput({ ...property, image_urls: [] }, { hostId, supabaseUrl }).error).toMatch(/between 1 and 50/)
+    const moreThanTwentyImages = [property.image_url, ...Array.from({ length: 20 }, (_, index) =>
+      `${supabaseUrl}/storage/v1/object/public/property-images/${hostId}/${index}.jpg`)]
+    expect(validatePropertyInput({ ...property, image_urls: moreThanTwentyImages }, { hostId, supabaseUrl }).value.image_urls).toHaveLength(21)
+    expect(validatePropertyInput({ ...property, image_urls: Array(51).fill(property.image_url) }, { hostId, supabaseUrl }).error).toMatch(/between 1 and 50/)
     expect(validatePropertyInput({ ...property, video_url: `https://example.com/${hostId}/tour.mp4` }, { hostId, supabaseUrl }).error).toMatch(/property-videos folder/)
     expect(validatePropertyInput({ ...property, video_url: `${supabaseUrl}/storage/v1/object/public/property-videos/${hostId}/tour.mov` }, { hostId, supabaseUrl }).error).toMatch(/property-videos folder/)
   })

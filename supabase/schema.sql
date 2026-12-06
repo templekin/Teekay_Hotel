@@ -55,9 +55,9 @@ declare
   media_exists boolean;
   image_url_to_check text;
 begin
-  if cardinality(new.image_urls) not between 1 and 10
+  if cardinality(new.image_urls) not between 1 and 50
     or new.image_url is distinct from new.image_urls[1] then
-    raise exception 'Add between 1 and 10 property photos and use the first as the primary image.'
+    raise exception 'Add between 1 and 50 property photos and use the first as the primary image.'
       using errcode = '23514', constraint = 'properties_image_storage_valid';
   end if;
 

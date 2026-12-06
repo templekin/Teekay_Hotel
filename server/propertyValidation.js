@@ -2,7 +2,7 @@ import { validateBookingDates } from './validation.js'
 
 const IMAGE_BUCKET = 'property-images'
 const VIDEO_BUCKET = 'property-videos'
-const MAX_PROPERTY_IMAGES = 10
+const MAX_PROPERTY_IMAGES = 50
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const PROPERTY_FIELDS = new Set(['title', 'location', 'price_per_night', 'image_url', 'image_urls', 'video_url', 'is_listed'])
 const BOOKING_CREATE_FIELDS = new Set(['property_id', 'guest_name', 'check_in', 'check_out'])
