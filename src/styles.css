@@ -183,7 +183,21 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .property-detail-section { padding: 16px; border: 1px solid #e9e7df; border-radius: 7px; background: #fff; }
 .property-detail-section h2 { margin: 0 0 10px; color: #3d4538; font: 650 15px var(--serif); }
 .property-detail-section ul { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; list-style: none; }
-.property-detail-section li { padding: 5px 9px; border-radius: 20px; color: #687560; background: #eff1eb; font-size: 11px; }
+.property-detail-section li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 20px; color: #687560; background: #eff1eb; font-size: 11px; }
+.property-detail-section li svg { flex: 0 0 auto; }
+.detail-editor-section { display: grid; gap: 10px; padding: 15px; border: 1px solid #e9e7df; border-radius: 6px; background: #fbfaf7; }
+.detail-editor-section h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: #4a5544; font-size: 12px; font-weight: 700; }
+.detail-editor-section h3 svg { color: #718067; }
+.detail-option-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.detail-option { display: inline-flex; align-items: center; min-height: 34px; overflow: hidden; border: 1px solid #e3e5dc; border-radius: 18px; color: #697064; background: white; }
+.detail-option-selected { border-color: #9eae94; color: #40563b; background: #eff3eb; }
+.detail-option-toggle, .detail-option-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; border: 0; color: inherit; background: transparent; cursor: pointer; }
+.detail-option-toggle { padding: 0 8px 0 10px; font-size: 11px; }
+.detail-option-action { width: 25px; padding: 0 5px; opacity: .7; }
+.detail-option-action:hover { opacity: 1; background: rgba(86,106,80,.1); }
+.detail-option > input { width: 125px; height: 30px; padding: 0 8px; border: 0; outline: 0; background: transparent; font-size: 11px; }
+.detail-option-add { display: flex; gap: 8px; }
+.detail-option-add input { flex: 1; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid #e9e8e1; border-radius: 4px; color: #41463d; background: white; font: inherit; font-size: 11px; }
 .detail-perks { display: flex; gap: 23px; padding: 17px 0; border-top: 1px solid var(--line); color: #687560; }
 .detail-perks > div { display: flex; align-items: center; gap: 8px; }
 .detail-perks span { color: #7f8279; font-size: 10.69px; }

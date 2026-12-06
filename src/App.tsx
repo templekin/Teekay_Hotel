@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Heart, MapPin, Search, SlidersHorizontal, Upload, Users, X } from 'lucide-react'
+import { AirVent, ArrowLeft, ArrowRight, ArrowUpRight, Baby, BedDouble, Building2, CalendarDays, Car, Check, ChevronDown, Cigarette, ClipboardList, Clock3, Coffee, CookingPot, Dumbbell, DoorOpen, Heart, Home, MapPin, Microwave, PawPrint, Pencil, Refrigerator, Search, ShieldCheck, SlidersHorizontal, Sparkles, Sun, TreePine, Tv, Upload, Users, WashingMachine, Waves, Wifi, type LucideIcon, X } from 'lucide-react'
 import { Layout } from './components/Layout'
 import { BrandGlyph } from './components/BrandGlyph'
 import { BrandLockup } from './components/BrandLockup'
@@ -12,6 +12,102 @@ import { supabase } from './lib/supabase'
 
 function Notice({ children, kind = 'error', onClose }: { children: ReactNode; kind?: 'error' | 'success'; onClose?: () => void }) {
   return <div className={`notice notice-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{kind === 'success' ? <Check size={17} /> : <span className="notice-dot" />}<span>{children}</span>{onClose && <button className="notice-close" aria-label="Dismiss" onClick={onClose}><X size={15} /></button>}</div>
+}
+
+const DEFAULT_APARTMENT_FEATURES = ['Balcony', 'Private entrance', 'City view', 'Work desk', 'Air conditioning']
+const DEFAULT_APARTMENT_AMENITIES = ['Wi-Fi', 'Kitchen', 'Washing machine', 'TV', 'Coffee maker']
+const DEFAULT_PROPERTY_AMENITIES = ['Swimming pool', 'Free parking', 'Gym', '24-hour security', 'Garden']
+const DEFAULT_PROPERTY_RULES = ['No smoking', 'No pets', 'Quiet hours', 'No parties', 'Check-in after 3 PM']
+
+function detailItemIcon(name: string): LucideIcon {
+  const value = name.toLowerCase()
+  if (value.includes('wi-fi') || value.includes('wifi') || value.includes('internet')) return Wifi
+  if (value.includes('tv') || value.includes('television')) return Tv
+  if (value.includes('kitchen') || value.includes('cook')) return CookingPot
+  if (value.includes('air condition') || value.includes('aircon')) return AirVent
+  if (value.includes('wash') || value.includes('laundry')) return WashingMachine
+  if (value.includes('coffee')) return Coffee
+  if (value.includes('microwave')) return Microwave
+  if (value.includes('refrigerat') || value.includes('fridge')) return Refrigerator
+  if (value.includes('pool') || value.includes('beach') || value.includes('water')) return Waves
+  if (value.includes('park') || value.includes('garage')) return Car
+  if (value.includes('gym') || value.includes('fitness')) return Dumbbell
+  if (value.includes('security') || value.includes('safe')) return ShieldCheck
+  if (value.includes('garden') || value.includes('lawn')) return TreePine
+  if (value.includes('pet') || value.includes('animal')) return PawPrint
+  if (value.includes('smok')) return Cigarette
+  if (value.includes('quiet') || value.includes('hour') || value.includes('check-in') || value.includes('check in')) return Clock3
+  if (value.includes('party') || value.includes('guest') || value.includes('occupancy')) return Users
+  if (value.includes('entrance') || value.includes('access')) return DoorOpen
+  if (value.includes('balcony') || value.includes('view') || value.includes('sun')) return Sun
+  if (value.includes('bed') || value.includes('sleep')) return BedDouble
+  if (value.includes('building') || value.includes('elevator')) return Building2
+  if (value.includes('home') || value.includes('apartment')) return Home
+  if (value.includes('baby') || value.includes('child')) return Baby
+  return Sparkles
+}
+
+function PropertyDetailEditor({
+  title,
+  values,
+  setValues,
+  options,
+  setOptions,
+}: {
+  title: string
+  values: string[]
+  setValues: Dispatch<SetStateAction<string[]>>
+  options: string[]
+  setOptions: Dispatch<SetStateAction<string[]>>
+}) {
+  const [newOption, setNewOption] = useState('')
+  const [editingOption, setEditingOption] = useState<string | null>(null)
+  const [editingValue, setEditingValue] = useState('')
+  const CategoryIcon = title === 'Apartment features' ? Building2
+    : title === 'Apartment amenities' ? Sparkles
+      : title === 'Property amenities' ? Home : ClipboardList
+
+  function toggleOption(option: string) {
+    setValues(current => current.includes(option)
+      ? current.filter(value => value !== option)
+      : current.length < 20 ? [...current, option] : current)
+  }
+
+  function addOption() {
+    const option = newOption.trim()
+    if (!option || option.length > 100 || options.some(value => value.toLowerCase() === option.toLowerCase())) return
+    setOptions(current => [...current, option])
+    setValues(current => current.length < 20 ? [...current, option] : current)
+    setNewOption('')
+  }
+
+  function saveOption(original: string) {
+    const replacement = editingValue.trim()
+    if (!replacement || replacement.length > 100) return
+    setOptions(current => current.map(option => option === original ? replacement : option))
+    setValues(current => current.map(value => value === original ? replacement : value))
+    setEditingOption(null)
+  }
+
+  function removeOption(option: string) {
+    setOptions(current => current.filter(value => value !== option))
+    setValues(current => current.filter(value => value !== option))
+  }
+
+  return <section className="detail-editor-section" aria-label={title}>
+    <h3><CategoryIcon size={17} />{title}</h3>
+    <div className="detail-option-list">{options.map(option => {
+      const ItemIcon = detailItemIcon(option)
+      const selected = values.includes(option)
+      return <div className={`detail-option ${selected ? 'detail-option-selected' : ''}`} key={option}>
+        {editingOption === option
+          ? <><input aria-label={`Rename ${option}`} maxLength={100} value={editingValue} onChange={event => setEditingValue(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); saveOption(option) } }} /><button type="button" className="detail-option-action" onClick={() => saveOption(option)} aria-label={`Save ${option}`}><Check size={14} /></button><button type="button" className="detail-option-action" onClick={() => setEditingOption(null)} aria-label="Cancel rename"><X size={14} /></button></>
+          : <><button type="button" className="detail-option-toggle" onClick={() => toggleOption(option)} aria-pressed={selected}><ItemIcon size={15} />{option}</button><button type="button" className="detail-option-action" onClick={() => { setEditingOption(option); setEditingValue(option) }} aria-label={`Edit ${option}`}><Pencil size={13} /></button><button type="button" className="detail-option-action" onClick={() => removeOption(option)} aria-label={`Remove ${option}`}><X size={13} /></button></>}
+      </div>
+    })}</div>
+    <div className="detail-option-add"><input aria-label={`Add ${title.toLowerCase()}`} maxLength={100} value={newOption} onChange={event => setNewOption(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addOption() } }} placeholder={`Add a ${title.toLowerCase().replace(/s$/, '')}`} /><button type="button" className="button button-outline button-small" onClick={addOption} disabled={!newOption.trim() || newOption.trim().length > 100}>Add</button></div>
+    <small className="field-tip">Select any that apply. Add, rename, or remove options. Up to 20 selected.</small>
+  </section>
 }
 
 function Loading({ label = 'Just a moment…' }: { label?: string }) {
@@ -171,7 +267,7 @@ function PropertyPage() {
           ['Apartment amenities', property.apartment_amenities],
           ['Property amenities', property.property_amenities],
           ['Property rules', property.property_rules],
-        ] as const).filter(([, items]) => items?.length).map(([heading, items]) => <section className="property-detail-section" key={heading}><h2>{heading}</h2><ul>{items.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></section>)}</div>
+        ] as const).filter(([, items]) => items?.length).map(([heading, items]) => <section className="property-detail-section" key={heading}><h2>{heading}</h2><ul>{items.map((item, index) => { const ItemIcon = detailItemIcon(item); return <li key={`${item}-${index}`}><ItemIcon size={14} />{item}</li> })}</ul></section>)}</div>
         <div className="detail-perks"><div><CalendarDays size={18} /><span>Flexible dates</span></div><div><Users size={18} /><span>Made for good company</span></div><div><Heart size={18} /><span>Thoughtfully hosted</span></div></div>
       </section>
       <aside className="booking-card"><div className="booking-price"><strong>{formatPrice(property.price_per_night)}</strong><span> / night</span></div><p className="booking-card-note">Pick your dates and we’ll take it from here.</p>
@@ -247,6 +343,10 @@ function PropertyFormPage() {
   const [apartmentAmenities, setApartmentAmenities] = useState<string[]>([])
   const [propertyAmenities, setPropertyAmenities] = useState<string[]>([])
   const [propertyRules, setPropertyRules] = useState<string[]>([])
+  const [apartmentFeatureOptions, setApartmentFeatureOptions] = useState(DEFAULT_APARTMENT_FEATURES)
+  const [apartmentAmenityOptions, setApartmentAmenityOptions] = useState(DEFAULT_APARTMENT_AMENITIES)
+  const [propertyAmenityOptions, setPropertyAmenityOptions] = useState(DEFAULT_PROPERTY_AMENITIES)
+  const [propertyRuleOptions, setPropertyRuleOptions] = useState(DEFAULT_PROPERTY_RULES)
   const [loading, setLoading] = useState(editing)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -259,6 +359,10 @@ function PropertyFormPage() {
       const currentImages = property.image_urls?.length ? property.image_urls : property.image_url ? [property.image_url] : []
       setTitle(property.title); setLocation(property.location); setPrice(String(property.price_per_night)); setImageUrls(currentImages); setVideoUrl(property.video_url); setIsListed(property.is_listed)
       setApartmentFeatures(property.apartment_features ?? []); setApartmentAmenities(property.apartment_amenities ?? []); setPropertyAmenities(property.property_amenities ?? []); setPropertyRules(property.property_rules ?? [])
+      setApartmentFeatureOptions(current => [...new Set([...current, ...(property.apartment_features ?? [])])])
+      setApartmentAmenityOptions(current => [...new Set([...current, ...(property.apartment_amenities ?? [])])])
+      setPropertyAmenityOptions(current => [...new Set([...current, ...(property.property_amenities ?? [])])])
+      setPropertyRuleOptions(current => [...new Set([...current, ...(property.property_rules ?? [])])])
       if (property.host_id !== user?.id) setError('You can only edit your own stays.')
     }).catch(e => setError(getErrorMessage(e))).finally(() => setLoading(false))
   }, [id, user?.id])
@@ -345,10 +449,10 @@ function PropertyFormPage() {
         <label className="form-field"><span>PROPERTY TITLE</span><input required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. The Sunday House" aria-describedby="property-title-tip" /><small id="property-title-tip" className="field-tip">Give guests a memorable name for your place.</small></label>
         <label className="form-field"><span>LOCATION</span><div className="input-with-icon"><MapPin size={16} /><input required maxLength={160} value={location} onChange={e => setLocation(e.target.value)} placeholder="City, neighbourhood or area" aria-describedby="property-location-tip" /></div><small id="property-location-tip" className="field-tip">A neighbourhood or city helps guests find your listing.</small></label>
         <label className="form-field"><span>PRICE PER NIGHT (₦)</span><div className="input-with-icon price-edit-icon"><span>₦</span><input type="number" min="1" step="0.01" required value={price} onChange={e => setPrice(e.target.value)} placeholder="0.00" /></div><small className="field-tip">Set your nightly rate. The guest's total is calculated from their dates.</small></label>
-        <label className="form-field"><span>APARTMENT FEATURES</span><textarea rows={3} value={apartmentFeatures.join('\n')} onChange={event => setApartmentFeatures(event.target.value.split('\n').map(item => item.trim()).filter(Boolean))} placeholder={'Balcony\nAir conditioning'} /><small className="field-tip">Enter one feature per line, up to 20 items.</small></label>
-        <label className="form-field"><span>APARTMENT AMENITIES</span><textarea rows={3} value={apartmentAmenities.join('\n')} onChange={event => setApartmentAmenities(event.target.value.split('\n').map(item => item.trim()).filter(Boolean))} placeholder={'Wi-Fi\nKitchen'} /><small className="field-tip">Enter one amenity per line, up to 20 items.</small></label>
-        <label className="form-field"><span>PROPERTY AMENITIES</span><textarea rows={3} value={propertyAmenities.join('\n')} onChange={event => setPropertyAmenities(event.target.value.split('\n').map(item => item.trim()).filter(Boolean))} placeholder={'Swimming pool\nSecure parking'} /><small className="field-tip">Enter one amenity per line, up to 20 items.</small></label>
-        <label className="form-field"><span>PROPERTY RULES</span><textarea rows={3} value={propertyRules.join('\n')} onChange={event => setPropertyRules(event.target.value.split('\n').map(item => item.trim()).filter(Boolean))} placeholder={'No smoking\nQuiet hours after 10 PM'} /><small className="field-tip">Enter one rule per line, up to 20 items.</small></label>
+        <PropertyDetailEditor title="Apartment features" values={apartmentFeatures} setValues={setApartmentFeatures} options={apartmentFeatureOptions} setOptions={setApartmentFeatureOptions} />
+        <PropertyDetailEditor title="Apartment amenities" values={apartmentAmenities} setValues={setApartmentAmenities} options={apartmentAmenityOptions} setOptions={setApartmentAmenityOptions} />
+        <PropertyDetailEditor title="Property amenities" values={propertyAmenities} setValues={setPropertyAmenities} options={propertyAmenityOptions} setOptions={setPropertyAmenityOptions} />
+        <PropertyDetailEditor title="Property rules" values={propertyRules} setValues={setPropertyRules} options={propertyRuleOptions} setOptions={setPropertyRuleOptions} />
         <div className="media-field"><span className="form-field"><span>PROPERTY PHOTOS</span></span><div className="media-thumbnails">{imageUrls.map((url, index) => <div className="media-thumbnail" key={url}><img src={url} alt={`Property photo ${index + 1}`} /><button type="button" onClick={() => setImageUrls(current => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove property photo ${index + 1}`}><X size={14} /></button></div>)}{imageFilePreviewUrls.map((url, index) => <div className="media-thumbnail" key={`${imageFiles[index].name}-${index}`}><img src={url} alt={`Selected property photo ${index + 1}`} /><button type="button" onClick={() => setImageFiles(current => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove selected photo ${index + 1}`}><X size={14} /></button></div>)}</div><label className="upload-zone media-upload-zone" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); chooseImages(event.dataTransfer.files) }}><span className="upload-icon"><Upload size={19} /></span><strong>Add property photos</strong><span>Choose or drop up to 50 JPG/PNG images · 2 MB each</span><input type="file" accept="image/jpeg,image/png" multiple onChange={e => { chooseImages(e.target.files ?? undefined); e.currentTarget.value = '' }} /></label></div>
         <div className="media-field"><span className="field-caption">PROPERTY VIDEO (OPTIONAL)</span>{videoPreviewUrl && <video className="editor-video-preview" controls preload="metadata" playsInline src={videoPreviewUrl} />}<div className="video-actions"><label className="button button-outline button-small">{videoFile || videoUrl ? 'Change video' : 'Add a video'}<input type="file" accept="video/mp4,video/webm" onChange={e => { chooseVideo(e.target.files?.[0]); e.currentTarget.value = '' }} /></label>{(videoFile || videoUrl) && <button className="text-button delete-action" type="button" onClick={() => { setVideoFile(null); setVideoUrl(null) }}>Remove video</button>}</div><small className="field-tip">MP4 or WebM · up to 50 MB</small></div>
         <label className="checkbox-row"><input type="checkbox" checked={isListed} onChange={e => setIsListed(e.target.checked)} /><span><strong>Show this stay in search</strong><small>Guests can discover and book your listing.</small></span><ChevronDown size={16} /></label>
