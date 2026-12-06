@@ -179,6 +179,11 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .detail-description-icon { width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; color: #62735b; background: #eef0e9; font-size: 27.32px; }
 .detail-description h2 { margin: 0 0 6px; font: 650 16.63px var(--serif); }
 .detail-description p { max-width: 485px; margin: 0; color: #85877f; font-size: 13.07px; line-height: 1.8; }
+.property-details-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 5px 0 22px; }
+.property-detail-section { padding: 16px; border: 1px solid #e9e7df; border-radius: 7px; background: #fff; }
+.property-detail-section h2 { margin: 0 0 10px; color: #3d4538; font: 650 15px var(--serif); }
+.property-detail-section ul { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.property-detail-section li { padding: 5px 9px; border-radius: 20px; color: #687560; background: #eff1eb; font-size: 11px; }
 .detail-perks { display: flex; gap: 23px; padding: 17px 0; border-top: 1px solid var(--line); color: #687560; }
 .detail-perks > div { display: flex; align-items: center; gap: 8px; }
 .detail-perks span { color: #7f8279; font-size: 10.69px; }
@@ -188,7 +193,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .booking-card-note { margin: 5px 0 19px; color: #8d8f85; font-size: 11.88px; }
 .booking-form { display: grid; gap: 13px; }
 .form-field { display: flex; flex-direction: column; gap: 7px; }
-.form-field input { width: 100%; height: 39px; padding: 0 10px; border: 1px solid #e9e8e1; border-radius: 4px; outline: 0; color: #41463d; background: white; font-size: 13.07px; }
+.form-field input, .form-field textarea { width: 100%; min-height: 39px; padding: 9px 10px; border: 1px solid #e9e8e1; border-radius: 4px; outline: 0; color: #41463d; background: white; font: inherit; font-size: 13.07px; }
+.form-field input { height: 39px; padding: 0 10px; }
+.form-field textarea { resize: vertical; line-height: 1.6; }
 .form-field input:focus { border-color: #a8b39c; }
 .form-field input::placeholder { color: #b1b2aa; }
 .date-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
@@ -417,6 +424,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .detail-page { padding-top: 17px; }
   .detail-layout { grid-template-columns: 1fr; gap: 20px; }
   .detail-image { height: clamp(230px, 67vw, 340px); }
+  .property-details-grid { grid-template-columns: 1fr; }
   .detail-title-row { align-items: flex-start; flex-direction: column; gap: 12px; padding: 18px 0 15px; }
   .detail-title-row h1 { font-size: 29.7px; }
   .detail-perks { gap: 10px; justify-content: space-between; }

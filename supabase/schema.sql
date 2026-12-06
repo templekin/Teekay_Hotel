@@ -12,12 +12,20 @@ create table if not exists public.properties (
   image_url text not null,
   image_urls text[] not null default '{}',
   video_url text,
+  apartment_features text[] not null default '{}',
+  apartment_amenities text[] not null default '{}',
+  property_amenities text[] not null default '{}',
+  property_rules text[] not null default '{}',
   is_listed boolean not null default true,
   created_at timestamptz not null default now()
 );
 
 alter table public.properties add column if not exists image_urls text[] not null default '{}';
 alter table public.properties add column if not exists video_url text;
+alter table public.properties add column if not exists apartment_features text[] not null default '{}';
+alter table public.properties add column if not exists apartment_amenities text[] not null default '{}';
+alter table public.properties add column if not exists property_amenities text[] not null default '{}';
+alter table public.properties add column if not exists property_rules text[] not null default '{}';
 update public.properties set image_urls = array[image_url] where cardinality(image_urls) = 0;
 
 create table if not exists public.bookings (
@@ -54,6 +62,8 @@ declare
   video_path text;
   media_exists boolean;
   image_url_to_check text;
+  detail_values text[];
+  detail_value text;
 begin
   if cardinality(new.image_urls) not between 1 and 50
     or new.image_url is distinct from new.image_urls[1] then
@@ -127,6 +137,22 @@ begin
     end if;
   end if;
 
+  if cardinality(new.apartment_features) > 20
+    or cardinality(new.apartment_amenities) > 20
+    or cardinality(new.property_amenities) > 20
+    or cardinality(new.property_rules) > 20 then
+    raise exception 'Each property details list can contain up to 20 items.'
+      using errcode = '23514', constraint = 'properties_details_valid';
+  end if;
+  detail_values := new.apartment_features || new.apartment_amenities
+    || new.property_amenities || new.property_rules;
+  foreach detail_value in array detail_values loop
+    if detail_value is null or char_length(btrim(detail_value)) not between 1 and 100 then
+      raise exception 'Property detail items must contain 1 to 100 characters.'
+        using errcode = '23514', constraint = 'properties_details_valid';
+    end if;
+  end loop;
+
   return new;
 end;
 $$;
@@ -134,7 +160,7 @@ $$;
 drop trigger if exists validate_property_image on public.properties;
 drop trigger if exists validate_property_media on public.properties;
 create trigger validate_property_media
-  before insert or update of image_url, image_urls, video_url, host_id on public.properties
+  before insert or update of image_url, image_urls, video_url, apartment_features, apartment_amenities, property_amenities, property_rules, host_id on public.properties
   for each row execute function public.validate_property_media();
 
 -- The role is copied into server-managed app_metadata during signup. Clients cannot

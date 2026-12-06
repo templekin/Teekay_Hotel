@@ -191,6 +191,21 @@ describe('property CRUD endpoints', () => {
     })
   })
 
+  it('creates a property with apartment and property details', async () => {
+    const details = {
+      apartment_features: ['Balcony', 'Air conditioning'],
+      apartment_amenities: ['Wi-Fi'],
+      property_amenities: ['Swimming pool'],
+      property_rules: ['No smoking'],
+    }
+    expect(await request('/api/properties', { method: 'POST', token: 'host-token', body: { ...validProperty, ...details } })).toMatchObject({ status: 201 })
+    expect(mocks.calls.find(call => call.method === 'insert')).toEqual({
+      table: 'properties',
+      method: 'insert',
+      values: [{ ...validProperty, ...details, image_urls: [validProperty.image_url], host_id: users['host-token'].id }],
+    })
+  })
+
   it('returns only listings selected by supported browse filters', async () => {
     mocks.queryResult = { data: [], error: null }
     expect(await request('/api/properties?location=Lagos&max_price=90000')).toMatchObject({ status: 200, body: [] })

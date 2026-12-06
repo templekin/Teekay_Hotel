@@ -10,6 +10,10 @@ export interface Property {
   image_url: string | null
   image_urls: string[]
   video_url: string | null
+  apartment_features: string[]
+  apartment_amenities: string[]
+  property_amenities: string[]
+  property_rules: string[]
   is_listed: boolean
   created_at: string
 }
@@ -34,6 +38,10 @@ export interface PropertyInput {
   image_url: string | null
   image_urls: string[]
   video_url: string | null
+  apartment_features: string[]
+  apartment_amenities: string[]
+  property_amenities: string[]
+  property_rules: string[]
   is_listed: boolean
 }
 
@@ -63,6 +71,7 @@ export function getErrorMessage(error: unknown): string {
   if (details.includes('properties_location_valid')) return 'Property location is required and must be 160 characters or fewer.'
   if (details.includes('properties_image_storage_valid')) return 'Upload 1 to 50 JPG or PNG images up to 2 MB each before saving the property.'
   if (details.includes('properties_video_storage_valid')) return 'Upload an MP4 or WebM video up to 50 MB before saving the property.'
+  if (details.includes('properties_details_valid')) return 'Property detail lists can have up to 20 items, each 1 to 100 characters.'
   if (details.includes('bookings_guest_name_valid')) return 'Guest name is required and must be 100 characters or fewer.'
   if (details.includes('row-level security')) return 'You do not have permission to make that change.'
   return message || 'Something went wrong. Please try again.'

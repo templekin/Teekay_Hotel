@@ -3,8 +3,14 @@ import { validateBookingDates } from './validation.js'
 const IMAGE_BUCKET = 'property-images'
 const VIDEO_BUCKET = 'property-videos'
 const MAX_PROPERTY_IMAGES = 50
+const PROPERTY_DETAIL_FIELDS = [
+  'apartment_features',
+  'apartment_amenities',
+  'property_amenities',
+  'property_rules',
+]
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const PROPERTY_FIELDS = new Set(['title', 'location', 'price_per_night', 'image_url', 'image_urls', 'video_url', 'is_listed'])
+const PROPERTY_FIELDS = new Set(['title', 'location', 'price_per_night', 'image_url', 'image_urls', 'video_url', 'is_listed', ...PROPERTY_DETAIL_FIELDS])
 const BOOKING_CREATE_FIELDS = new Set(['property_id', 'guest_name', 'check_in', 'check_out'])
 const BOOKING_DATE_FIELDS = new Set(['check_in', 'check_out'])
 
@@ -88,6 +94,15 @@ export function validatePropertyInput(input, { hostId, supabaseUrl, partial = fa
       }
       result.video_url = input.video_url
     }
+  }
+  for (const field of PROPERTY_DETAIL_FIELDS) {
+    if (!(field in input)) continue
+    const values = input[field]
+    if (!Array.isArray(values) || values.length > 20 ||
+      values.some(value => typeof value !== 'string' || value.trim().length < 1 || value.trim().length > 100)) {
+      return { error: `${field.replaceAll('_', ' ')} must contain up to 20 items, each 1 to 100 characters.` }
+    }
+    result[field] = values.map(value => value.trim())
   }
   if ('is_listed' in input) {
     if (typeof input.is_listed !== 'boolean') return { error: 'Listing visibility must be on or off.' }

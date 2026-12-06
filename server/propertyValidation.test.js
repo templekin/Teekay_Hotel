@@ -59,6 +59,26 @@ describe('property API input', () => {
     expect(validatePropertyInput({ ...property, video_url: `https://example.com/${hostId}/tour.mp4` }, { hostId, supabaseUrl }).error).toMatch(/property-videos folder/)
     expect(validatePropertyInput({ ...property, video_url: `${supabaseUrl}/storage/v1/object/public/property-videos/${hostId}/tour.mov` }, { hostId, supabaseUrl }).error).toMatch(/property-videos folder/)
   })
+
+  it('accepts and normalizes property detail lists and rejects invalid list entries', () => {
+    const details = {
+      apartment_features: ['  Balcony ', 'Air conditioning'],
+      apartment_amenities: ['Wi-Fi'],
+      property_amenities: ['Swimming pool'],
+      property_rules: ['No smoking'],
+    }
+    expect(validatePropertyInput(details, { hostId, supabaseUrl, partial: true })).toEqual({
+      value: {
+        apartment_features: ['Balcony', 'Air conditioning'],
+        apartment_amenities: ['Wi-Fi'],
+        property_amenities: ['Swimming pool'],
+        property_rules: ['No smoking'],
+      },
+    })
+    expect(validatePropertyInput({ apartment_features: Array(21).fill('Balcony') }, { hostId, supabaseUrl, partial: true }).error).toMatch(/up to 20 items/)
+    expect(validatePropertyInput({ property_rules: ['  '] }, { hostId, supabaseUrl, partial: true }).error).toMatch(/1 to 100 characters/)
+    expect(validatePropertyInput({ property_amenities: ['x'.repeat(101)] }, { hostId, supabaseUrl, partial: true }).error).toMatch(/1 to 100 characters/)
+  })
 })
 
 describe('booking API input', () => {
