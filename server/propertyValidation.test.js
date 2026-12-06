@@ -15,7 +15,7 @@ const property = {
 describe('property API input', () => {
   it('accepts a complete property and normalizes required text', () => {
     expect(validatePropertyInput({ ...property, title: ' The Sunday House ' }, { hostId, supabaseUrl })).toEqual({
-      value: { ...property, title: 'The Sunday House' },
+      value: { ...property, image_urls: [property.image_url], title: 'The Sunday House' },
     })
   })
 
@@ -23,6 +23,7 @@ describe('property API input', () => {
     expect(validatePropertyInput({ title: property.title }, { hostId, supabaseUrl }).error).toMatch(/location is required/)
     expect(validatePropertyInput({ price_per_night: 90000 }, { hostId, supabaseUrl, partial: true })).toEqual({ value: { price_per_night: 90000 } })
     expect(validatePropertyInput({}, { hostId, supabaseUrl, partial: true }).error).toMatch(/at least one/)
+    expect(validatePropertyInput({ title: property.title, location: property.location, price_per_night: property.price_per_night, is_listed: true }, { hostId, supabaseUrl }).error).toMatch(/At least one property image/)
   })
 
   it('rejects invalid prices, blank titles, and unsupported fields', () => {
@@ -35,6 +36,25 @@ describe('property API input', () => {
     expect(validatePropertyInput({ ...property, image_url: `https://example.com/${hostId}/house.jpg` }, { hostId, supabaseUrl }).error).toMatch(/own property-images folder/)
     expect(validatePropertyInput({ ...property, image_url: `${supabaseUrl}/storage/v1/object/public/property-images/${hostId}/house.gif` }, { hostId, supabaseUrl }).error).toMatch(/own property-images folder/)
     expect(validatePropertyInput({ ...property, image_url: `${supabaseUrl}/storage/v1/object/public/property-images/other-host/house.jpg` }, { hostId, supabaseUrl }).error).toMatch(/own property-images folder/)
+  })
+
+  it('accepts multiple owned images and an optional owned MP4 or WebM video', () => {
+    const secondImage = `${supabaseUrl}/storage/v1/object/public/property-images/${hostId}/room.png`
+    const video = `${supabaseUrl}/storage/v1/object/public/property-videos/${hostId}/tour.mp4`
+    expect(validatePropertyInput({
+      title: property.title,
+      location: property.location,
+      price_per_night: property.price_per_night,
+      is_listed: property.is_listed,
+      image_urls: [property.image_url, secondImage],
+      video_url: video,
+    }, { hostId, supabaseUrl })).toMatchObject({
+      value: { image_url: property.image_url, image_urls: [property.image_url, secondImage], video_url: video },
+    })
+    expect(validatePropertyInput({ ...property, image_urls: [] }, { hostId, supabaseUrl }).error).toMatch(/between 1 and 10/)
+    expect(validatePropertyInput({ ...property, image_urls: Array(11).fill(property.image_url) }, { hostId, supabaseUrl }).error).toMatch(/between 1 and 10/)
+    expect(validatePropertyInput({ ...property, video_url: `https://example.com/${hostId}/tour.mp4` }, { hostId, supabaseUrl }).error).toMatch(/property-videos folder/)
+    expect(validatePropertyInput({ ...property, video_url: `${supabaseUrl}/storage/v1/object/public/property-videos/${hostId}/tour.mov` }, { hostId, supabaseUrl }).error).toMatch(/property-videos folder/)
   })
 })
 

@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import { validatePropertyImage } from './bookingRules'
+import { validatePropertyImage, validatePropertyVideo } from './bookingRules'
 import type { Booking, Property, PropertyInput } from './types'
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -52,6 +52,17 @@ export async function uploadPropertyImage(file: File, hostId: string) {
   const { error } = await supabase.storage.from('property-images').upload(path, file, { contentType: file.type, upsert: false })
   if (error) throw error
   const { data } = supabase.storage.from('property-images').getPublicUrl(path)
+  return data.publicUrl
+}
+
+export async function uploadPropertyVideo(file: File, hostId: string) {
+  const validationError = validatePropertyVideo(file)
+  if (validationError) throw new Error(validationError)
+  const extension = file.type === 'video/webm' ? 'webm' : 'mp4'
+  const path = `${hostId}/${crypto.randomUUID()}.${extension}`
+  const { error } = await supabase.storage.from('property-videos').upload(path, file, { contentType: file.type, upsert: false })
+  if (error) throw error
+  const { data } = supabase.storage.from('property-videos').getPublicUrl(path)
   return data.publicUrl
 }
 

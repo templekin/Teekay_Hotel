@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookingTodayUtc, calculateTotal, formatBookingDate, nightsBetween, validateBookingDates, validatePropertyImage } from './bookingRules'
+import { bookingTodayUtc, calculateTotal, formatBookingDate, nightsBetween, validateBookingDates, validatePropertyImage, validatePropertyVideo } from './bookingRules'
 import { getErrorMessage } from './types'
 
 describe('booking date rules', () => {
@@ -45,6 +45,13 @@ describe('booking totals and property image rules', () => {
     expect(validatePropertyImage({ type: 'image/png', size: 1024 })).toBeNull()
     expect(validatePropertyImage({ type: 'image/svg+xml', size: 1024 })).toMatch(/JPG or PNG/)
     expect(validatePropertyImage({ type: 'image/png', size: 2 * 1024 * 1024 + 1 })).toMatch(/2 MB/)
+  })
+
+  it('allows MP4 and WebM videos up to 50 MB', () => {
+    expect(validatePropertyVideo({ type: 'video/mp4', size: 50 * 1024 * 1024 })).toBeNull()
+    expect(validatePropertyVideo({ type: 'video/webm', size: 1024 })).toBeNull()
+    expect(validatePropertyVideo({ type: 'video/quicktime', size: 1024 })).toMatch(/MP4 or WebM/)
+    expect(validatePropertyVideo({ type: 'video/mp4', size: 50 * 1024 * 1024 + 1 })).toMatch(/50 MB/)
   })
 })
 

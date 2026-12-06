@@ -1,6 +1,8 @@
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 const MAX_IMAGE_SIZE = 2 * 1024 * 1024
+const MAX_VIDEO_SIZE = 50 * 1024 * 1024
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png'])
+const ALLOWED_VIDEO_TYPES = new Set(['video/mp4', 'video/webm'])
 
 function parseDate(value: string): number | null {
   const match = DATE_PATTERN.exec(value)
@@ -53,6 +55,12 @@ export function validateBookingDates(checkIn: string, checkOut: string, today = 
 export function validatePropertyImage(file: Pick<File, 'type' | 'size'>): string | null {
   if (!ALLOWED_IMAGE_TYPES.has(file.type)) return 'Choose a JPG or PNG image.'
   if (file.size > MAX_IMAGE_SIZE) return 'Images must be 2 MB or smaller.'
+  return null
+}
+
+export function validatePropertyVideo(file: Pick<File, 'type' | 'size'>): string | null {
+  if (!ALLOWED_VIDEO_TYPES.has(file.type)) return 'Choose an MP4 or WebM video.'
+  if (file.size > MAX_VIDEO_SIZE) return 'Videos must be 50 MB or smaller.'
   return null
 }
 

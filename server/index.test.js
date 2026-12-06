@@ -172,7 +172,22 @@ describe('property CRUD endpoints', () => {
     expect(mocks.calls.find(call => call.method === 'insert')).toEqual({
       table: 'properties',
       method: 'insert',
-      values: [{ ...validProperty, host_id: users['host-token'].id }],
+      values: [{ ...validProperty, image_urls: [validProperty.image_url], host_id: users['host-token'].id }],
+    })
+  })
+
+  it('creates a property with multiple photos and an optional video', async () => {
+    const images = [
+      validProperty.image_url,
+      `https://shortlets.supabase.co/storage/v1/object/public/property-images/${users['host-token'].id}/room.png`,
+    ]
+    const video = `https://shortlets.supabase.co/storage/v1/object/public/property-videos/${users['host-token'].id}/tour.mp4`
+    const input = { ...validProperty, image_urls: images, video_url: video }
+    expect(await request('/api/properties', { method: 'POST', token: 'host-token', body: input })).toMatchObject({ status: 201 })
+    expect(mocks.calls.find(call => call.method === 'insert')).toEqual({
+      table: 'properties',
+      method: 'insert',
+      values: [{ ...input, host_id: users['host-token'].id }],
     })
   })
 

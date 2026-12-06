@@ -10,9 +10,15 @@ create table if not exists public.properties (
   location text not null constraint properties_location_valid check (char_length(btrim(location)) between 1 and 160),
   price_per_night numeric(12, 2) not null constraint properties_price_positive check (price_per_night > 0),
   image_url text not null,
+  image_urls text[] not null default '{}',
+  video_url text,
   is_listed boolean not null default true,
   created_at timestamptz not null default now()
 );
+
+alter table public.properties add column if not exists image_urls text[] not null default '{}';
+alter table public.properties add column if not exists video_url text;
+update public.properties set image_urls = array[image_url] where cardinality(image_urls) = 0;
 
 create table if not exists public.bookings (
   id uuid primary key default gen_random_uuid(),
@@ -37,7 +43,7 @@ create index if not exists properties_browse_idx on public.properties(is_listed,
 create index if not exists bookings_guest_id_idx on public.bookings(guest_id);
 create index if not exists bookings_property_id_idx on public.bookings(property_id);
 
-create or replace function public.validate_property_image()
+create or replace function public.validate_property_media()
 returns trigger
 language plpgsql
 security definer
@@ -45,37 +51,80 @@ set search_path = ''
 as $$
 declare
   image_path text;
-  stored_image_exists boolean;
+  video_path text;
+  media_exists boolean;
+  image_url_to_check text;
 begin
-  image_path := regexp_replace(
-    new.image_url,
-    '^https?://[^/]+/storage/v1/object/public/property-images/',
-    ''
-  );
-  if image_path = new.image_url
-    or image_path !~ (
-      '^' || new.host_id::text || '/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}[.](jpg|png)$'
-    ) then
-    raise exception 'Choose a JPG or PNG image uploaded to your own property-images folder.'
+  if cardinality(new.image_urls) not between 1 and 10
+    or new.image_url is distinct from new.image_urls[1] then
+    raise exception 'Add between 1 and 10 property photos and use the first as the primary image.'
       using errcode = '23514', constraint = 'properties_image_storage_valid';
   end if;
 
-  select exists (
-    select 1
-    from storage.objects o
-    where o.bucket_id = 'property-images'
-      and o.name = image_path
-      and o.metadata ->> 'mimetype' in ('image/jpeg', 'image/png')
-      and case
-        when o.metadata ->> 'size' ~ '^[0-9]+$'
-          then (o.metadata ->> 'size')::bigint <= 2097152
-        else false
-      end
-  ) into stored_image_exists;
+  foreach image_url_to_check in array new.image_urls loop
+    image_path := regexp_replace(
+      image_url_to_check,
+      '^https?://[^/]+/storage/v1/object/public/property-images/',
+      ''
+    );
+    if image_path = image_url_to_check
+      or image_path !~ (
+        '^' || new.host_id::text || '/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}[.](jpg|png)$'
+      ) then
+      raise exception 'Choose JPG or PNG images uploaded to your own property-images folder.'
+        using errcode = '23514', constraint = 'properties_image_storage_valid';
+    end if;
 
-  if not stored_image_exists then
-    raise exception 'Upload a JPG or PNG image up to 2 MB before saving the property.'
-      using errcode = '23514', constraint = 'properties_image_storage_valid';
+    select exists (
+      select 1
+      from storage.objects o
+      where o.bucket_id = 'property-images'
+        and o.name = image_path
+        and o.metadata ->> 'mimetype' in ('image/jpeg', 'image/png')
+        and case
+          when o.metadata ->> 'size' ~ '^[0-9]+$'
+            then (o.metadata ->> 'size')::bigint <= 2097152
+          else false
+        end
+    ) into media_exists;
+
+    if not media_exists then
+      raise exception 'Upload JPG or PNG images up to 2 MB before saving the property.'
+        using errcode = '23514', constraint = 'properties_image_storage_valid';
+    end if;
+  end loop;
+
+  if new.video_url is not null then
+    video_path := regexp_replace(
+      new.video_url,
+      '^https?://[^/]+/storage/v1/object/public/property-videos/',
+      ''
+    );
+    if video_path = new.video_url
+      or video_path !~ (
+        '^' || new.host_id::text || '/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}[.](mp4|webm)$'
+      ) then
+      raise exception 'Choose an MP4 or WebM video uploaded to your own property-videos folder.'
+        using errcode = '23514', constraint = 'properties_video_storage_valid';
+    end if;
+
+    select exists (
+      select 1
+      from storage.objects o
+      where o.bucket_id = 'property-videos'
+        and o.name = video_path
+        and o.metadata ->> 'mimetype' in ('video/mp4', 'video/webm')
+        and case
+          when o.metadata ->> 'size' ~ '^[0-9]+$'
+            then (o.metadata ->> 'size')::bigint <= 52428800
+          else false
+        end
+    ) into media_exists;
+
+    if not media_exists then
+      raise exception 'Upload an MP4 or WebM video up to 50 MB before saving the property.'
+        using errcode = '23514', constraint = 'properties_video_storage_valid';
+    end if;
   end if;
 
   return new;
@@ -83,9 +132,10 @@ end;
 $$;
 
 drop trigger if exists validate_property_image on public.properties;
-create trigger validate_property_image
-  before insert or update of image_url, host_id on public.properties
-  for each row execute function public.validate_property_image();
+drop trigger if exists validate_property_media on public.properties;
+create trigger validate_property_media
+  before insert or update of image_url, image_urls, video_url, host_id on public.properties
+  for each row execute function public.validate_property_media();
 
 -- The role is copied into server-managed app_metadata during signup. Clients cannot
 -- alter app_metadata, so an account cannot promote itself by editing user_metadata.
@@ -295,6 +345,13 @@ on conflict (id) do update set
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('property-videos', 'property-videos', true, 52428800, array['video/mp4', 'video/webm'])
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
 drop policy if exists "Anyone can view property images" on storage.objects;
 create policy "Anyone can view property images"
   on storage.objects for select
@@ -328,6 +385,43 @@ create policy "Hosts can delete their own property images"
   on storage.objects for delete to authenticated
   using (
     bucket_id = 'property-images'
+    and (select public.shortlet_role()) = 'host'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "Anyone can view property videos" on storage.objects;
+create policy "Anyone can view property videos"
+  on storage.objects for select
+  using (bucket_id = 'property-videos');
+
+drop policy if exists "Hosts can upload their own property videos" on storage.objects;
+create policy "Hosts can upload their own property videos"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'property-videos'
+    and (select public.shortlet_role()) = 'host'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "Hosts can change their own property videos" on storage.objects;
+create policy "Hosts can change their own property videos"
+  on storage.objects for update to authenticated
+  using (
+    bucket_id = 'property-videos'
+    and (select public.shortlet_role()) = 'host'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'property-videos'
+    and (select public.shortlet_role()) = 'host'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "Hosts can delete their own property videos" on storage.objects;
+create policy "Hosts can delete their own property videos"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'property-videos'
     and (select public.shortlet_role()) = 'host'
     and (storage.foldername(name))[1] = (select auth.uid())::text
   );

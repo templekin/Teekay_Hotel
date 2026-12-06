@@ -1,8 +1,10 @@
 import { validateBookingDates } from './validation.js'
 
 const IMAGE_BUCKET = 'property-images'
+const VIDEO_BUCKET = 'property-videos'
+const MAX_PROPERTY_IMAGES = 10
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const PROPERTY_FIELDS = new Set(['title', 'location', 'price_per_night', 'image_url', 'is_listed'])
+const PROPERTY_FIELDS = new Set(['title', 'location', 'price_per_night', 'image_url', 'image_urls', 'video_url', 'is_listed'])
 const BOOKING_CREATE_FIELDS = new Set(['property_id', 'guest_name', 'check_in', 'check_out'])
 const BOOKING_DATE_FIELDS = new Set(['check_in', 'check_out'])
 
@@ -17,10 +19,11 @@ export function validatePropertyInput(input, { hostId, supabaseUrl, partial = fa
   if (unsupported) return { error: `Unsupported property field: ${unsupported}.` }
   if (partial && keys.length === 0) return { error: 'Include at least one property detail to update.' }
 
-  const requiredFields = partial ? keys : [...PROPERTY_FIELDS]
+  const requiredFields = partial ? keys : ['title', 'location', 'price_per_night', 'is_listed']
   for (const field of requiredFields) {
     if (!(field in input)) return { error: `${field.replaceAll('_', ' ')} is required.` }
   }
+  if (!partial && !('image_url' in input) && !('image_urls' in input)) return { error: 'At least one property image is required.' }
 
   const result = {}
   if ('title' in input) {
@@ -41,20 +44,50 @@ export function validatePropertyInput(input, { hostId, supabaseUrl, partial = fa
     }
     result.price_per_night = input.price_per_night
   }
-  if ('image_url' in input) {
-    if (typeof input.image_url !== 'string') return { error: 'Upload a JPG or PNG property image before saving.' }
+  if ('image_url' in input || 'image_urls' in input) {
+    const imageUrls = input.image_urls ?? [input.image_url]
+    if (!Array.isArray(imageUrls) || imageUrls.length < 1 || imageUrls.length > MAX_PROPERTY_IMAGES ||
+      imageUrls.some(imageUrl => typeof imageUrl !== 'string')) {
+      return { error: `Add between 1 and ${MAX_PROPERTY_IMAGES} JPG or PNG property images.` }
+    }
     try {
-      const imageUrl = new URL(input.image_url)
       const projectUrl = new URL(supabaseUrl)
       const imagePath = `/storage/v1/object/public/${IMAGE_BUCKET}/${hostId}/`
-      if (imageUrl.origin !== projectUrl.origin || !imageUrl.pathname.startsWith(imagePath) ||
-        !/\.(?:jpe?g|png)$/i.test(imageUrl.pathname)) {
-        return { error: 'Choose a JPG or PNG image uploaded to your own property-images folder.' }
+      for (const value of imageUrls) {
+        const imageUrl = new URL(value)
+        if (imageUrl.origin !== projectUrl.origin || !imageUrl.pathname.startsWith(imagePath) ||
+          !/\.(?:jpe?g|png)$/i.test(imageUrl.pathname)) {
+          return { error: 'Choose JPG or PNG images uploaded to your own property-images folder.' }
+        }
       }
     } catch {
-      return { error: 'Upload a JPG or PNG property image before saving.' }
+      return { error: 'Upload JPG or PNG property images before saving.' }
     }
-    result.image_url = input.image_url
+    if (input.image_url !== undefined && input.image_url !== imageUrls[0]) {
+      return { error: 'The primary property image must be the first image in the gallery.' }
+    }
+    result.image_urls = imageUrls
+    result.image_url = imageUrls[0]
+  }
+  if ('video_url' in input) {
+    if (input.video_url === null) {
+      result.video_url = null
+    } else if (typeof input.video_url !== 'string') {
+      return { error: 'Upload an MP4 or WebM property video before saving.' }
+    } else {
+      try {
+        const videoUrl = new URL(input.video_url)
+        const projectUrl = new URL(supabaseUrl)
+        const videoPath = `/storage/v1/object/public/${VIDEO_BUCKET}/${hostId}/`
+        if (videoUrl.origin !== projectUrl.origin || !videoUrl.pathname.startsWith(videoPath) ||
+          !/\.(?:mp4|webm)$/i.test(videoUrl.pathname)) {
+          return { error: 'Choose an MP4 or WebM video uploaded to your own property-videos folder.' }
+        }
+      } catch {
+        return { error: 'Upload an MP4 or WebM property video before saving.' }
+      }
+      result.video_url = input.video_url
+    }
   }
   if ('is_listed' in input) {
     if (typeof input.is_listed !== 'boolean') return { error: 'Listing visibility must be on or off.' }
