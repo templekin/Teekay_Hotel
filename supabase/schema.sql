@@ -16,6 +16,10 @@ create table if not exists public.properties (
   apartment_amenities text[] not null default '{}',
   property_amenities text[] not null default '{}',
   property_rules text[] not null default '{}',
+  bedrooms integer not null default 1,
+  beds integer not null default 1,
+  bathrooms integer not null default 1,
+  max_guests integer not null default 2,
   is_listed boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -26,6 +30,10 @@ alter table public.properties add column if not exists apartment_features text[]
 alter table public.properties add column if not exists apartment_amenities text[] not null default '{}';
 alter table public.properties add column if not exists property_amenities text[] not null default '{}';
 alter table public.properties add column if not exists property_rules text[] not null default '{}';
+alter table public.properties add column if not exists bedrooms integer not null default 1;
+alter table public.properties add column if not exists beds integer not null default 1;
+alter table public.properties add column if not exists bathrooms integer not null default 1;
+alter table public.properties add column if not exists max_guests integer not null default 2;
 update public.properties set image_urls = array[image_url] where cardinality(image_urls) = 0;
 
 create table if not exists public.bookings (
@@ -65,6 +73,14 @@ declare
   detail_values text[];
   detail_value text;
 begin
+  if new.bedrooms not between 0 and 100
+    or new.beds not between 0 and 100
+    or new.bathrooms not between 0 and 100
+    or new.max_guests not between 1 and 100 then
+    raise exception 'Bedroom, bed, bathroom, and guest counts must be whole numbers within the allowed range.'
+      using errcode = '23514', constraint = 'properties_capacity_valid';
+  end if;
+
   if cardinality(new.image_urls) not between 1 and 50
     or new.image_url is distinct from new.image_urls[1] then
     raise exception 'Add between 1 and 50 property photos and use the first as the primary image.'
@@ -160,7 +176,7 @@ $$;
 drop trigger if exists validate_property_image on public.properties;
 drop trigger if exists validate_property_media on public.properties;
 create trigger validate_property_media
-  before insert or update of image_url, image_urls, video_url, apartment_features, apartment_amenities, property_amenities, property_rules, host_id on public.properties
+  before insert or update of image_url, image_urls, video_url, apartment_features, apartment_amenities, property_amenities, property_rules, bedrooms, beds, bathrooms, max_guests, host_id on public.properties
   for each row execute function public.validate_property_media();
 
 -- The role is copied into server-managed app_metadata during signup. Clients cannot

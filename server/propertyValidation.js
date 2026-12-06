@@ -9,8 +9,14 @@ const PROPERTY_DETAIL_FIELDS = [
   'property_amenities',
   'property_rules',
 ]
+const PROPERTY_CAPACITY_DEFAULTS = {
+  bedrooms: 1,
+  beds: 1,
+  bathrooms: 1,
+  max_guests: 2,
+}
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const PROPERTY_FIELDS = new Set(['title', 'location', 'price_per_night', 'image_url', 'image_urls', 'video_url', 'is_listed', ...PROPERTY_DETAIL_FIELDS])
+const PROPERTY_FIELDS = new Set(['title', 'location', 'price_per_night', 'image_url', 'image_urls', 'video_url', 'is_listed', ...PROPERTY_DETAIL_FIELDS, ...Object.keys(PROPERTY_CAPACITY_DEFAULTS)])
 const BOOKING_CREATE_FIELDS = new Set(['property_id', 'guest_name', 'check_in', 'check_out'])
 const BOOKING_DATE_FIELDS = new Set(['check_in', 'check_out'])
 
@@ -32,6 +38,17 @@ export function validatePropertyInput(input, { hostId, supabaseUrl, partial = fa
   if (!partial && !('image_url' in input) && !('image_urls' in input)) return { error: 'At least one property image is required.' }
 
   const result = {}
+  for (const [field, defaultValue] of Object.entries(PROPERTY_CAPACITY_DEFAULTS)) {
+    if (!(field in input)) {
+      if (!partial) result[field] = defaultValue
+      continue
+    }
+    const min = field === 'max_guests' ? 1 : 0
+    if (!Number.isInteger(input[field]) || input[field] < min || input[field] > 100) {
+      return { error: `${field.replaceAll('_', ' ')} must be a whole number between ${min} and 100.` }
+    }
+    result[field] = input[field]
+  }
   if ('title' in input) {
     if (typeof input.title !== 'string' || input.title.trim().length < 1 || input.title.trim().length > 120) {
       return { error: 'Title is required and must be 120 characters or fewer.' }

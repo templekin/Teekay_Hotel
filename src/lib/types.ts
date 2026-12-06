@@ -14,6 +14,10 @@ export interface Property {
   apartment_amenities: string[]
   property_amenities: string[]
   property_rules: string[]
+  bedrooms: number
+  beds: number
+  bathrooms: number
+  max_guests: number
   is_listed: boolean
   created_at: string
 }
@@ -42,6 +46,10 @@ export interface PropertyInput {
   apartment_amenities: string[]
   property_amenities: string[]
   property_rules: string[]
+  bedrooms: number
+  beds: number
+  bathrooms: number
+  max_guests: number
   is_listed: boolean
 }
 

@@ -22,14 +22,14 @@ For a production-style local run, use `npm run build` followed by `npm start`. T
 | Explore stays (`/`) | Browse listed properties, search location, filter maximum nightly price. |
 | Stay details (`/properties/:id`) | Review a property, choose guest name and dates, see the live night count and total, and book. |
 | Host dashboard (`/host`) | Create, edit, list/unlist, and delete your own unlisted properties. |
-| Property editor (`/host/properties/new`, `/host/properties/:id/edit`) | Add apartment features, apartment amenities, property amenities, and property rules; upload up to 50 JPG/PNG images and optionally add an MP4/WebM video. |
+| Property editor (`/host/properties/new`, `/host/properties/:id/edit`) | Set bedroom, bed, bathroom, and guest counts; add apartment features, apartment amenities, property amenities, and property rules; upload up to 50 JPG/PNG images and optionally add an MP4/WebM video. |
 | Account and bookings (`/account`) | Sign up or sign in as a host/guest; guests manage their bookings, and hosts view reservations. |
 
 ## First time using the app?
 
 **As a guest:** choose **Create account → Find a stay**, confirm your email if Supabase asks, and sign in. On the home page, search by city or neighbourhood and enter an optional nightly budget. Open a stay, enter the guest name, choose check-in and check-out, and review the live total before booking. Use **My bookings** to change dates or cancel.
 
-**As a host:** choose **Create account → Share my place**, confirm your email if needed, and sign in. Choose **Add a stay**, fill in a clear title, location, and nightly price, add apartment features, apartment amenities, property amenities, and property rules (one item per line), then upload up to 50 JPG or PNG photos (2 MB each) and optionally one MP4 or WebM video (up to 50 MB). Each details list supports up to 20 items, up to 100 characters each. Guests see the details on the property page. From **Host dashboard**, edit a listing, unlist it so it is hidden from search, or delete it. Hosts can remove only their own unlisted properties and can view bookings for their own listings.
+**As a host:** choose **Create account → Share my place**, confirm your email if needed, and sign in. Choose **Add a stay**, fill in a clear title, location, and nightly price, set bedroom, bed, bathroom, and maximum guest counts with the +/− controls, add apartment features, apartment amenities, property amenities, and property rules, then upload up to 50 JPG or PNG photos (2 MB each) and optionally one MP4 or WebM video (up to 50 MB). Each details list supports up to 20 items, up to 100 characters each. Guests see the selected counts and details on the property page. From **Host dashboard**, edit a listing, unlist it so it is hidden from search, or delete it. Hosts can remove only their own unlisted properties and can view bookings for their own listings.
 
 On a computer, use the calendar controls or enter dates in the date fields; on a phone, tap each field to open its date picker. The site works with keyboard navigation: use **Tab** to move between controls and **Enter** or **Space** to activate buttons. The home page's **Your first stay, made simple** guide and the host dashboard's expandable tips explain the main steps in the interface.
 

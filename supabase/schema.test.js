@@ -9,7 +9,7 @@ describe('Supabase schema contract', () => {
     const tables = [...schema.matchAll(/create table if not exists public\.([a-z_]+)/g)].map(match => match[1])
     expect(tables).toEqual(['properties', 'bookings'])
 
-    for (const column of ['id uuid', 'host_id uuid', 'title text', 'location text', 'price_per_night numeric', 'image_url text', 'image_urls text[]', 'video_url text', 'apartment_features text[]', 'apartment_amenities text[]', 'property_amenities text[]', 'property_rules text[]', 'is_listed boolean', 'created_at timestamptz']) {
+    for (const column of ['id uuid', 'host_id uuid', 'title text', 'location text', 'price_per_night numeric', 'image_url text', 'image_urls text[]', 'video_url text', 'apartment_features text[]', 'apartment_amenities text[]', 'property_amenities text[]', 'property_rules text[]', 'bedrooms integer', 'beds integer', 'bathrooms integer', 'max_guests integer', 'is_listed boolean', 'created_at timestamptz']) {
       expect(schema).toContain(column)
     }
     for (const column of ['id uuid', 'property_id uuid', 'guest_id uuid', 'guest_name text', 'check_in date', 'check_out date', 'total_price numeric', "status text not null default 'Active'", 'created_at timestamptz']) {
@@ -39,5 +39,6 @@ describe('Supabase schema contract', () => {
     expect(schema).toContain('"Hosts can delete their own property videos"')
     expect(schema).toContain("constraint = 'properties_details_valid'")
     expect(schema).toContain('cardinality(new.property_rules) > 20')
+    expect(schema).toContain("constraint = 'properties_capacity_valid'")
   })
 })

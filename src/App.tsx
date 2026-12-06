@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { AirVent, ArrowLeft, ArrowRight, ArrowUpRight, Baby, BedDouble, Building2, CalendarDays, Car, Check, ChevronDown, Cigarette, ClipboardList, Clock3, Coffee, CookingPot, Dumbbell, DoorOpen, Heart, Home, MapPin, Microwave, PawPrint, Pencil, Refrigerator, Search, ShieldCheck, SlidersHorizontal, Sparkles, Sun, TreePine, Tv, Upload, Users, WashingMachine, Waves, Wifi, type LucideIcon, X } from 'lucide-react'
+import { AirVent, ArrowLeft, ArrowRight, ArrowUpRight, Baby, Bath, BedDouble, Building2, CalendarDays, Car, Check, ChevronDown, Cigarette, ClipboardList, Clock3, Coffee, CookingPot, Dumbbell, DoorOpen, Heart, Home, MapPin, Microwave, Minus, PawPrint, Pencil, Plus, Refrigerator, Search, ShieldCheck, SlidersHorizontal, Sparkles, Sun, TreePine, Tv, Upload, Users, WashingMachine, Waves, Wifi, type LucideIcon, X } from 'lucide-react'
 import { Layout } from './components/Layout'
 import { BrandGlyph } from './components/BrandGlyph'
 import { BrandLockup } from './components/BrandLockup'
@@ -108,6 +108,29 @@ function PropertyDetailEditor({
     <div className="detail-option-add"><input aria-label={`Add ${title.toLowerCase()}`} maxLength={100} value={newOption} onChange={event => setNewOption(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addOption() } }} placeholder={`Add a ${title.toLowerCase().replace(/s$/, '')}`} /><button type="button" className="button button-outline button-small" onClick={addOption} disabled={!newOption.trim() || newOption.trim().length > 100}>Add</button></div>
     <small className="field-tip">Select any that apply. Add, rename, or remove options. Up to 20 selected.</small>
   </section>
+}
+
+function CapacityCounter({
+  label,
+  icon: Icon,
+  value,
+  setValue,
+  min,
+}: {
+  label: string
+  icon: LucideIcon
+  value: number
+  setValue: Dispatch<SetStateAction<number>>
+  min: number
+}) {
+  return <div className="capacity-counter">
+    <span className="capacity-label"><Icon size={18} />{label}</span>
+    <div className="capacity-control">
+      <button type="button" onClick={() => setValue(current => Math.max(min, current - 1))} disabled={value <= min} aria-label={`Decrease ${label.toLowerCase()}`}><Minus size={15} /></button>
+      <output aria-live="polite" aria-label={`${label}: ${value}`}>{value}</output>
+      <button type="button" onClick={() => setValue(current => Math.min(100, current + 1))} disabled={value >= 100} aria-label={`Increase ${label.toLowerCase()}`}><Plus size={15} /></button>
+    </div>
+  </div>
 }
 
 function Loading({ label = 'Just a moment…' }: { label?: string }) {
@@ -262,6 +285,12 @@ function PropertyPage() {
         <div className="detail-title-row"><div><span className="eyebrow"><MapPin size={13} /> {property.location}</span><h1>{property.title}</h1></div><span className="detail-host-tag"><span className="host-avatar">t</span> A stay with character</span></div>
         <div className="detail-divider" />
         <div className="detail-description"><span className="detail-description-icon"><HouseIcon /></span><div><h2>A lovely place to call home</h2><p>Make yourself at home in this welcoming shortlet. Choose the dates that work for you, and let the good days begin.</p></div></div>
+        <section className="property-capacity-summary" aria-label="Stay capacity">
+          <div><BedDouble size={18} /><span><strong>{property.bedrooms ?? 1}</strong> {property.bedrooms === 1 ? 'bedroom' : 'bedrooms'}</span></div>
+          <div><BedDouble size={18} /><span><strong>{property.beds ?? 1}</strong> {property.beds === 1 ? 'bed' : 'beds'}</span></div>
+          <div><Bath size={18} /><span><strong>{property.bathrooms ?? 1}</strong> {property.bathrooms === 1 ? 'bathroom' : 'bathrooms'}</span></div>
+          <div><Users size={18} /><span>Up to <strong>{property.max_guests ?? 2}</strong> guests</span></div>
+        </section>
         <div className="property-details-grid">{([
           ['Apartment features', property.apartment_features],
           ['Apartment amenities', property.apartment_amenities],
@@ -320,7 +349,7 @@ function HostPage() {
         <td data-label="Location"><span className="muted-line"><MapPin size={14} /> {property.location}</span></td>
         <td data-label="Price per night" className="host-table-price">{formatPrice(property.price_per_night)}<span> / night</span></td>
         <td><span className={`status-pill ${property.is_listed ? 'status-live' : 'status-paused'}`}><span />{property.is_listed ? 'Live' : 'Unlisted'}</span></td>
-        <td><div className="row-actions"><button className="button button-outline button-small" onClick={() => navigate(`/host/properties/${property.id}/edit`)}>Edit</button><button className="button button-quiet button-small" onClick={async () => { try { await saveProperty({ title: property.title, location: property.location, price_per_night: property.price_per_night, image_url: property.image_url, image_urls: property.image_urls, video_url: property.video_url, apartment_features: property.apartment_features, apartment_amenities: property.apartment_amenities, property_amenities: property.property_amenities, property_rules: property.property_rules, is_listed: !property.is_listed }, property.id); await load() } catch (e) { setError(getErrorMessage(e)) } }}>{property.is_listed ? 'Unlist' : 'List'}</button><button className="text-button delete-action" onClick={() => void deleteProperty(property)} disabled={property.is_listed} title={property.is_listed ? 'Unlist this property before deleting it.' : 'Delete this unlisted property.'}>Delete</button>{property.is_listed && <span className="delete-hint">Unlist to delete</span>}</div></td>
+        <td><div className="row-actions"><button className="button button-outline button-small" onClick={() => navigate(`/host/properties/${property.id}/edit`)}>Edit</button><button className="button button-quiet button-small" onClick={async () => { try { await saveProperty({ title: property.title, location: property.location, price_per_night: property.price_per_night, image_url: property.image_url, image_urls: property.image_urls, video_url: property.video_url, apartment_features: property.apartment_features, apartment_amenities: property.apartment_amenities, property_amenities: property.property_amenities, property_rules: property.property_rules, bedrooms: property.bedrooms ?? 1, beds: property.beds ?? 1, bathrooms: property.bathrooms ?? 1, max_guests: property.max_guests ?? 2, is_listed: !property.is_listed }, property.id); await load() } catch (e) { setError(getErrorMessage(e)) } }}>{property.is_listed ? 'Unlist' : 'List'}</button><button className="text-button delete-action" onClick={() => void deleteProperty(property)} disabled={property.is_listed} title={property.is_listed ? 'Unlist this property before deleting it.' : 'Delete this unlisted property.'}>Delete</button>{property.is_listed && <span className="delete-hint">Unlist to delete</span>}</div></td>
       </tr>)}</tbody></table></div> : <div className="empty-state dashboard-empty"><div className="empty-icon"><HouseIcon /></div><span className="eyebrow">A HOST'S FIRST LITTLE ADVENTURE</span><h3>Your next stay starts here</h3><p>Add a clear title, the neighbourhood, a nightly price, and one bright JPG or PNG photo (up to 2 MB). You can unlist a place anytime, then edit or delete it from this page.</p><Link to="/host/properties/new" className="button button-dark">Add your first stay <ArrowRight size={16} /></Link><details className="host-first-tip"><summary>Quick tips for adding a stay</summary><p>Use a computer's file picker or tap the photo area on your phone. Photos stay within your own secure host folder. Keep the title and neighbourhood clear so guests can find your place.</p></details></div>}
     </section>
   </div>
@@ -343,6 +372,10 @@ function PropertyFormPage() {
   const [apartmentAmenities, setApartmentAmenities] = useState<string[]>([])
   const [propertyAmenities, setPropertyAmenities] = useState<string[]>([])
   const [propertyRules, setPropertyRules] = useState<string[]>([])
+  const [bedrooms, setBedrooms] = useState(1)
+  const [beds, setBeds] = useState(1)
+  const [bathrooms, setBathrooms] = useState(1)
+  const [maxGuests, setMaxGuests] = useState(2)
   const [apartmentFeatureOptions, setApartmentFeatureOptions] = useState(DEFAULT_APARTMENT_FEATURES)
   const [apartmentAmenityOptions, setApartmentAmenityOptions] = useState(DEFAULT_APARTMENT_AMENITIES)
   const [propertyAmenityOptions, setPropertyAmenityOptions] = useState(DEFAULT_PROPERTY_AMENITIES)
@@ -359,6 +392,7 @@ function PropertyFormPage() {
       const currentImages = property.image_urls?.length ? property.image_urls : property.image_url ? [property.image_url] : []
       setTitle(property.title); setLocation(property.location); setPrice(String(property.price_per_night)); setImageUrls(currentImages); setVideoUrl(property.video_url); setIsListed(property.is_listed)
       setApartmentFeatures(property.apartment_features ?? []); setApartmentAmenities(property.apartment_amenities ?? []); setPropertyAmenities(property.property_amenities ?? []); setPropertyRules(property.property_rules ?? [])
+      setBedrooms(property.bedrooms ?? 1); setBeds(property.beds ?? 1); setBathrooms(property.bathrooms ?? 1); setMaxGuests(property.max_guests ?? 2)
       setApartmentFeatureOptions(current => [...new Set([...current, ...(property.apartment_features ?? [])])])
       setApartmentAmenityOptions(current => [...new Set([...current, ...(property.apartment_amenities ?? [])])])
       setPropertyAmenityOptions(current => [...new Set([...current, ...(property.property_amenities ?? [])])])
@@ -408,6 +442,10 @@ function PropertyFormPage() {
         apartment_amenities: apartmentAmenities,
         property_amenities: propertyAmenities,
         property_rules: propertyRules,
+        bedrooms,
+        beds,
+        bathrooms,
+        max_guests: maxGuests,
         is_listed: isListed,
       }, id)
       navigate('/host')
@@ -449,6 +487,13 @@ function PropertyFormPage() {
         <label className="form-field"><span>PROPERTY TITLE</span><input required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. The Sunday House" aria-describedby="property-title-tip" /><small id="property-title-tip" className="field-tip">Give guests a memorable name for your place.</small></label>
         <label className="form-field"><span>LOCATION</span><div className="input-with-icon"><MapPin size={16} /><input required maxLength={160} value={location} onChange={e => setLocation(e.target.value)} placeholder="City, neighbourhood or area" aria-describedby="property-location-tip" /></div><small id="property-location-tip" className="field-tip">A neighbourhood or city helps guests find your listing.</small></label>
         <label className="form-field"><span>PRICE PER NIGHT (₦)</span><div className="input-with-icon price-edit-icon"><span>₦</span><input type="number" min="1" step="0.01" required value={price} onChange={e => setPrice(e.target.value)} placeholder="0.00" /></div><small className="field-tip">Set your nightly rate. The guest's total is calculated from their dates.</small></label>
+        <section className="capacity-editor" aria-label="Stay capacity">
+          <div className="capacity-editor-heading"><Building2 size={17} /><strong>Stay capacity</strong><small>Tap + or − to set the details guests need.</small></div>
+          <CapacityCounter label="Bedrooms" icon={BedDouble} value={bedrooms} setValue={setBedrooms} min={0} />
+          <CapacityCounter label="Beds" icon={BedDouble} value={beds} setValue={setBeds} min={0} />
+          <CapacityCounter label="Bathrooms" icon={Bath} value={bathrooms} setValue={setBathrooms} min={0} />
+          <CapacityCounter label="Maximum guests" icon={Users} value={maxGuests} setValue={setMaxGuests} min={1} />
+        </section>
         <PropertyDetailEditor title="Apartment features" values={apartmentFeatures} setValues={setApartmentFeatures} options={apartmentFeatureOptions} setOptions={setApartmentFeatureOptions} />
         <PropertyDetailEditor title="Apartment amenities" values={apartmentAmenities} setValues={setApartmentAmenities} options={apartmentAmenityOptions} setOptions={setApartmentAmenityOptions} />
         <PropertyDetailEditor title="Property amenities" values={propertyAmenities} setValues={setPropertyAmenities} options={propertyAmenityOptions} setOptions={setPropertyAmenityOptions} />

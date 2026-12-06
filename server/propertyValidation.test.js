@@ -15,7 +15,7 @@ const property = {
 describe('property API input', () => {
   it('accepts a complete property and normalizes required text', () => {
     expect(validatePropertyInput({ ...property, title: ' The Sunday House ' }, { hostId, supabaseUrl })).toEqual({
-      value: { ...property, image_urls: [property.image_url], title: 'The Sunday House' },
+      value: { ...property, image_urls: [property.image_url], title: 'The Sunday House', bedrooms: 1, beds: 1, bathrooms: 1, max_guests: 2 },
     })
   })
 
@@ -78,6 +78,21 @@ describe('property API input', () => {
     expect(validatePropertyInput({ apartment_features: Array(21).fill('Balcony') }, { hostId, supabaseUrl, partial: true }).error).toMatch(/up to 20 items/)
     expect(validatePropertyInput({ property_rules: ['  '] }, { hostId, supabaseUrl, partial: true }).error).toMatch(/1 to 100 characters/)
     expect(validatePropertyInput({ property_amenities: ['x'.repeat(101)] }, { hostId, supabaseUrl, partial: true }).error).toMatch(/1 to 100 characters/)
+  })
+
+  it('validates bedroom, bed, bathroom, and guest capacity counts', () => {
+    expect(validatePropertyInput({
+      bedrooms: 3,
+      beds: 4,
+      bathrooms: 2,
+      max_guests: 6,
+    }, { hostId, supabaseUrl, partial: true })).toEqual({
+      value: { bedrooms: 3, beds: 4, bathrooms: 2, max_guests: 6 },
+    })
+    expect(validatePropertyInput({ bedrooms: -1 }, { hostId, supabaseUrl, partial: true }).error).toMatch(/whole number/)
+    expect(validatePropertyInput({ beds: 1.5 }, { hostId, supabaseUrl, partial: true }).error).toMatch(/whole number/)
+    expect(validatePropertyInput({ max_guests: 0 }, { hostId, supabaseUrl, partial: true }).error).toMatch(/between 1 and 100/)
+    expect(validatePropertyInput({ bathrooms: 101 }, { hostId, supabaseUrl, partial: true }).error).toMatch(/between 0 and 100/)
   })
 })
 

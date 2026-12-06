@@ -172,7 +172,7 @@ describe('property CRUD endpoints', () => {
     expect(mocks.calls.find(call => call.method === 'insert')).toEqual({
       table: 'properties',
       method: 'insert',
-      values: [{ ...validProperty, image_urls: [validProperty.image_url], host_id: users['host-token'].id }],
+      values: [{ ...validProperty, image_urls: [validProperty.image_url], bedrooms: 1, beds: 1, bathrooms: 1, max_guests: 2, host_id: users['host-token'].id }],
     })
   })
 
@@ -187,7 +187,7 @@ describe('property CRUD endpoints', () => {
     expect(mocks.calls.find(call => call.method === 'insert')).toEqual({
       table: 'properties',
       method: 'insert',
-      values: [{ ...input, host_id: users['host-token'].id }],
+      values: [{ ...input, bedrooms: 1, beds: 1, bathrooms: 1, max_guests: 2, host_id: users['host-token'].id }],
     })
   })
 
@@ -197,6 +197,10 @@ describe('property CRUD endpoints', () => {
       apartment_amenities: ['Wi-Fi'],
       property_amenities: ['Swimming pool'],
       property_rules: ['No smoking'],
+      bedrooms: 3,
+      beds: 4,
+      bathrooms: 2,
+      max_guests: 6,
     }
     expect(await request('/api/properties', { method: 'POST', token: 'host-token', body: { ...validProperty, ...details } })).toMatchObject({ status: 201 })
     expect(mocks.calls.find(call => call.method === 'insert')).toEqual({
