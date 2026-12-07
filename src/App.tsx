@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction, type TouchEvent as ReactTouchEvent } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AirVent, ArrowLeft, ArrowRight, ArrowUpRight, Baby, Bath, BedDouble, Building2, CalendarDays, Car, Check, ChevronDown, Cigarette, ClipboardList, Clock3, Coffee, CookingPot, Dumbbell, DoorOpen, Heart, Home, MapPin, Microwave, Minus, PawPrint, Pencil, Plus, Refrigerator, Search, ShieldCheck, SlidersHorizontal, Sparkles, Sun, TreePine, Tv, Upload, UserRound, Users, WashingMachine, Waves, Wifi, type LucideIcon, X } from 'lucide-react'
 import { Layout } from './components/Layout'
@@ -352,6 +352,7 @@ function PropertyPage() {
   const [similarError, setSimilarError] = useState('')
   const [selectedImage, setSelectedImage] = useState(0)
   const [galleryOpen, setGalleryOpen] = useState(false)
+  const touchStartX = useRef<number | null>(null)
   const [checkIn, setCheckIn] = useState(bookingParams.get('check_in') ?? '')
   const [checkOut, setCheckOut] = useState(bookingParams.get('check_out') ?? '')
   const [guestName, setGuestName] = useState(user?.user_metadata.full_name ?? '')
@@ -462,16 +463,40 @@ function PropertyPage() {
   if (loading) return <div className="page-wrap"><Loading label="Opening this lovely place…" /></div>
   if (!property) return <div className="page-wrap"><Notice>{notice?.text ?? 'We couldn’t find this stay.'}</Notice><Link to="/" className="back-link"><ArrowLeft size={16} /> Back to stays</Link></div>
   const guestCapacity = property.max_guests ?? 2
+  const galleryPreviewIndices = Array.from(
+    { length: Math.min(4, Math.max(0, propertyImages.length - 1)) },
+    (_, index) => (selectedImage + index + 1) % propertyImages.length,
+  )
+
+  function moveGallery(direction: -1 | 1) {
+    setSelectedImage(current => (current + direction + propertyImages.length) % propertyImages.length)
+  }
+
+  function finishGallerySwipe(event: ReactTouchEvent<HTMLButtonElement>) {
+    if (touchStartX.current === null) return
+    const touch = event.changedTouches[0]
+    const startX = touchStartX.current
+    touchStartX.current = null
+    if (!touch) return
+    const distance = touch.clientX - startX
+    if (Math.abs(distance) > 45) moveGallery(distance < 0 ? 1 : -1)
+  }
+
   return <div className="page-wrap detail-page">
     <div className="detail-breadcrumbs"><Link to="/">Explore stays</Link><span>/</span><span>{property.location}</span></div>
     <section className={`property-gallery-hero property-gallery-count-${Math.min(5, Math.max(1, propertyImages.length))}`} aria-label={`${property.title} photos`}>
       {propertyImages.length ? <>
-        <button type="button" className="property-gallery-main" onClick={() => { setSelectedImage(0); setGalleryOpen(true) }} aria-label={`Open photo gallery, photo 1 of ${propertyImages.length}`}>
-          <img src={propertyImages[0]} alt={`${property.title} — main property photo`} />
+        <button type="button" className="property-gallery-main" onClick={() => setGalleryOpen(true)} onTouchStart={event => { touchStartX.current = event.touches[0]?.clientX ?? null }} onTouchEnd={finishGallerySwipe} aria-label={`Open photo gallery, photo ${selectedImage + 1} of ${propertyImages.length}`}>
+          <img key={selectedImage} src={propertyImages[selectedImage]} alt={`${property.title} — photo ${selectedImage + 1}`} />
           <span className="gallery-photo-caption"><Sparkles size={14} /> A CLOSER LOOK</span>
         </button>
-        {propertyImages.length > 1 && <div className="property-gallery-side">{propertyImages.slice(1, 5).map((image, index) => <button key={`${image}-${index}`} type="button" onClick={() => { setSelectedImage(index + 1); setGalleryOpen(true) }} aria-label={`Open photo gallery, photo ${index + 2} of ${propertyImages.length}`}><img src={image} alt={`${property.title} photo ${index + 2}`} /></button>)}</div>}
-        <button type="button" className="gallery-view-all" onClick={() => { setSelectedImage(0); setGalleryOpen(true) }}><Building2 size={15} /> View all {propertyImages.length} {propertyImages.length === 1 ? 'photo' : 'photos'}</button>
+        {galleryPreviewIndices.length > 0 && <div className="property-gallery-side">{galleryPreviewIndices.map(index => <button key={`${propertyImages[index]}-${index}`} type="button" onClick={() => setSelectedImage(index)} aria-label={`Show photo ${index + 1} of ${propertyImages.length}`}><img src={propertyImages[index]} alt={`${property.title} photo ${index + 1}`} /></button>)}</div>}
+        {propertyImages.length > 1 && <div className="gallery-carousel-controls" aria-label="Photo carousel controls">
+          <button type="button" onClick={() => moveGallery(-1)} aria-label="Show previous property photo"><ArrowLeft size={16} /></button>
+          <span aria-live="polite">{String(selectedImage + 1).padStart(2, '0')} <span>/</span> {String(propertyImages.length).padStart(2, '0')}</span>
+          <button type="button" onClick={() => moveGallery(1)} aria-label="Show next property photo"><ArrowRight size={16} /></button>
+        </div>}
+        <button type="button" className="gallery-view-all" onClick={() => setGalleryOpen(true)}><Building2 size={15} /> View all {propertyImages.length} {propertyImages.length === 1 ? 'photo' : 'photos'}</button>
       </> : <div className="property-gallery-empty"><div className="photo-placeholder photo-placeholder-large"><span>tk</span></div><span>Photos coming soon</span></div>}
     </section>
     <div className="detail-layout">
@@ -516,7 +541,7 @@ function PropertyPage() {
     </div>
     {galleryOpen && propertyImages.length > 0 && <div className="gallery-lightbox" role="dialog" aria-modal="true" aria-label={`${property.title} photo gallery`} onClick={event => { if (event.target === event.currentTarget) setGalleryOpen(false) }}>
       <button type="button" className="gallery-lightbox-close" onClick={() => setGalleryOpen(false)} aria-label="Close photo gallery"><X size={21} /></button>
-      <div className="gallery-lightbox-content"><div className="gallery-lightbox-heading"><span className="eyebrow"><Sparkles size={14} /> A CLOSER LOOK</span><span>{selectedImage + 1} / {propertyImages.length}</span></div><img src={propertyImages[selectedImage]} alt={`${property.title} photo ${selectedImage + 1}`} /><div className="gallery-lightbox-controls"><button type="button" onClick={() => setSelectedImage(index => (index - 1 + propertyImages.length) % propertyImages.length)} aria-label="Previous photo"><ArrowLeft size={17} /> Previous</button><span>Use ← and → keys to browse</span><button type="button" onClick={() => setSelectedImage(index => (index + 1) % propertyImages.length)} aria-label="Next photo">Next <ArrowRight size={17} /></button></div><div className="gallery-lightbox-thumbnails">{propertyImages.map((image, index) => <button key={`${image}-${index}`} className={index === selectedImage ? 'is-active' : ''} type="button" onClick={() => setSelectedImage(index)} aria-label={`Show photo ${index + 1}`} aria-current={index === selectedImage}><img src={image} alt="" /></button>)}</div></div>
+      <div className="gallery-lightbox-content"><div className="gallery-lightbox-heading"><span className="eyebrow"><Sparkles size={14} /> A CLOSER LOOK</span><span aria-live="polite">{selectedImage + 1} / {propertyImages.length}</span></div><img key={selectedImage} src={propertyImages[selectedImage]} alt={`${property.title} photo ${selectedImage + 1}`} /><div className="gallery-lightbox-controls"><button type="button" onClick={() => moveGallery(-1)} aria-label="Previous photo"><ArrowLeft size={17} /> Previous</button><span>Use ← and → keys to browse</span><button type="button" onClick={() => moveGallery(1)} aria-label="Next photo">Next <ArrowRight size={17} /></button></div><div className="gallery-lightbox-thumbnails">{propertyImages.map((image, index) => <button key={`${image}-${index}`} className={index === selectedImage ? 'is-active' : ''} type="button" onClick={() => setSelectedImage(index)} aria-label={`Show photo ${index + 1}`} aria-current={index === selectedImage}><img src={image} alt="" /></button>)}</div></div>
     </div>}
     {(similarLoading || similarError || similarProperties.length > 0) && <section className="similar-stays-section" aria-labelledby="similar-stays-heading">
       <div className="similar-stays-heading"><div><span className="eyebrow"><Sparkles size={14} /> MORE PLACES TO DISCOVER</span><h2 id="similar-stays-heading">Similar stays</h2><p>Not quite the right fit? Find another place that feels like you.</p></div><span className="similar-stays-count">{similarProperties.length ? `${similarProperties.length} stays picked for you` : 'CURATED FOR YOUR NEXT STAY'}</span></div>
