@@ -345,7 +345,6 @@ function PropertyPage() {
   const { id = '' } = useParams()
   const [bookingParams] = useSearchParams()
   const { user, role } = useAuth()
-  const navigate = useNavigate()
   const [property, setProperty] = useState<Property | null>(null)
   const [similarProperties, setSimilarProperties] = useState<Property[]>([])
   const [similarLoading, setSimilarLoading] = useState(false)
@@ -364,6 +363,7 @@ function PropertyPage() {
   const [infants, setInfants] = useState(0)
   const [pets, setPets] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [bookingReviewOpen, setBookingReviewOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState<{ text: string; kind: 'success' | 'error' } | null>(null)
   const today = bookingTodayUtc()
@@ -391,6 +391,15 @@ function PropertyPage() {
     window.addEventListener('keydown', handleGalleryKey)
     return () => window.removeEventListener('keydown', handleGalleryKey)
   }, [galleryOpen, property?.id, propertyImages.length])
+
+  useEffect(() => {
+    if (!bookingReviewOpen || busy) return
+    function closeReviewOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setBookingReviewOpen(false)
+    }
+    window.addEventListener('keydown', closeReviewOnEscape)
+    return () => window.removeEventListener('keydown', closeReviewOnEscape)
+  }, [bookingReviewOpen, busy])
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -453,18 +462,26 @@ function PropertyPage() {
 
   async function book(event: FormEvent) {
     event.preventDefault()
-    if (!user) { navigate('/account'); return }
-    if (role !== 'guest') { setNotice({ text: 'Host accounts cannot book stays. Sign in with a guest account to continue.', kind: 'error' }); return }
-    if (!property || !guestName.trim() || dateError) {
-      setNotice({ text: dateError ?? 'Enter the name for your booking.', kind: 'error' })
+    setNotice(null)
+    if (!user) {
+      setNotice({ text: 'Sign in with a guest account to book this stay. We’ll return you here with your selected dates and guest counts.', kind: 'error' })
       return
     }
+    if (role !== 'guest') { setNotice({ text: 'Host accounts cannot book stays. Sign in with a guest account to continue.', kind: 'error' }); return }
+    if (!guestName.trim()) { setNotice({ text: 'Enter the name for your booking.', kind: 'error' }); return }
+    if (!checkIn || !checkOut) { setNotice({ text: 'Choose both your check-in and check-out dates to continue.', kind: 'error' }); return }
+    if (dateError) { setNotice({ text: dateError, kind: 'error' }); return }
+    if (!property) { setNotice({ text: 'This stay is no longer available. Refresh the page and try again.', kind: 'error' }); return }
     if (adults + children > guestCapacity) {
       setNotice({ text: `This stay allows up to ${guestCapacity} guests. Infants under 2 are not included in the occupancy limit.`, kind: 'error' })
       return
     }
+    setBookingReviewOpen(true)
+  }
+
+  async function confirmBooking() {
+    if (!property || !user || busy) return
     setBusy(true)
-    setNotice(null)
     try {
       await createBooking({
         property_id: property.id,
@@ -476,7 +493,8 @@ function PropertyPage() {
         infants,
         pets,
       })
-      setNotice({ text: 'Your stay is booked! You can find it in your bookings.', kind: 'success' })
+      setBookingReviewOpen(false)
+      setNotice({ text: 'Booking confirmed. Your dates are now reserved and the host can see your stay in Guest bookings.', kind: 'success' })
     } catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
     finally { setBusy(false) }
   }
@@ -543,8 +561,10 @@ function PropertyPage() {
       </section>
       <aside className="booking-card"><div className="booking-card-topline"><span className="eyebrow">MAKE THIS YOURS</span><span className="booking-live-dot">READY TO BOOK</span></div><div className="booking-price"><strong>{formatPrice(property.price_per_night)}</strong><span> / night</span></div><p className="booking-card-note">A lovely stay, at a clear nightly rate.</p>
         {notice && <Notice kind={notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
-        <form className="booking-form" onSubmit={book}>
-          <label className="form-field"><span>YOUR NAME</span><input required value={guestName} onChange={e => setGuestName(e.target.value)} placeholder="The name on your booking" maxLength={100} /></label>
+        {!user && notice?.kind === 'error' && <Link className="booking-view-link" to={`/account?returnTo=${encodeURIComponent(`/properties/${encodeURIComponent(id)}?${new URLSearchParams({ check_in: checkIn, check_out: checkOut, adults: String(adults), children: String(children) })}`)}`}>Sign in to continue <ArrowRight size={14} /></Link>}
+        {notice?.kind === 'success' && <Link className="booking-view-link" to="/account">View your booking <ArrowRight size={14} /></Link>}
+        <form className="booking-form" noValidate onSubmit={book}>
+          <label className="form-field"><span>YOUR NAME</span><input value={guestName} onChange={e => setGuestName(e.target.value)} placeholder="The name on your booking" maxLength={100} /></label>
           <section className="guest-selector" aria-label="Guests and pets">
             <div className="guest-selector-heading"><Users size={17} /><span><strong>Who’s coming?</strong><small>Choose your group size</small></span><span className="guest-total">{adults + children} guests</span></div>
             <BookingGuestCounter label="Adults" description="Ages 18+" icon={UserRound} value={adults} min={1} max={Math.max(1, guestCapacity - children)} onChange={setAdults} />
@@ -553,14 +573,26 @@ function PropertyPage() {
             <BookingGuestCounter label="Pets" description="Please check the property rules" icon={PawPrint} value={pets} min={0} max={5} onChange={setPets} />
             <p className="guest-capacity-note"><Building2 size={13} /> Maximum {guestCapacity} guests, excluding infants under 2</p>
           </section>
-          <div className="date-fields"><label className="form-field"><span>CHECK IN</span><input aria-label="Check-in date" type="date" min={today} required value={checkIn} onChange={e => { setCheckIn(e.target.value); if (checkOut && checkOut <= e.target.value) setCheckOut('') }} /></label><label className="form-field"><span>CHECK OUT</span><input aria-label="Check-out date" type="date" min={checkIn || today} required value={checkOut} onChange={e => setCheckOut(e.target.value)} /></label></div>
+          <div className="date-fields"><label className="form-field"><span>CHECK IN</span><input aria-label="Check-in date" type="date" min={today} value={checkIn} onChange={e => { setCheckIn(e.target.value); if (checkOut && checkOut <= e.target.value) setCheckOut('') }} /></label><label className="form-field"><span>CHECK OUT</span><input aria-label="Check-out date" type="date" min={checkIn || today} value={checkOut} onChange={e => setCheckOut(e.target.value)} /></label></div>
           {nights > 0 && !dateError && <div className="total-row" aria-live="polite"><span>{nights} {nights === 1 ? 'night' : 'nights'} · {formatPrice(property.price_per_night)} per night</span><strong>{formatPrice(calculateTotal(property.price_per_night, nights))}</strong></div>}
           {dateError && <p className="date-validation-hint" role="status">{dateError}</p>}
-          <button className="button button-dark button-full" disabled={busy}>{busy ? 'Booking your stay…' : user ? 'Book this stay' : 'Sign in to book'} <ArrowRight size={17} /></button>
-          <p className="no-charge-note"><Check size={13} /> Your booking appears in My bookings straight away</p>
+          <button className="button button-dark button-full" disabled={busy}>{user ? 'Review your booking' : 'Continue to book'} <ArrowRight size={17} /></button>
+          {!user && <p className="booking-signin-prompt">You’ll be asked to sign in as a guest before placing your booking.</p>}
+          <p className="no-charge-note"><ShieldCheck size={13} /> Review your dates and total before you confirm</p>
         </form>
       </aside>
     </div>
+    {bookingReviewOpen && <div className="booking-review-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setBookingReviewOpen(false) }}>
+      <section className="booking-review-dialog" role="dialog" aria-modal="true" aria-labelledby="booking-review-title">
+        <div className="booking-review-heading"><span className="eyebrow"><CalendarDays size={14} /> FINAL REVIEW</span><button type="button" className="booking-review-close" onClick={() => setBookingReviewOpen(false)} disabled={busy} aria-label="Close booking review"><X size={18} /></button></div>
+        <h2 id="booking-review-title">Review your stay</h2>
+        <p className="booking-review-property">{property.title}<span><MapPin size={13} /> {property.location}</span></p>
+        <div className="booking-review-summary"><div><span>CHECK IN</span><strong>{formatBookingDate(checkIn)}</strong></div><div><span>CHECK OUT</span><strong>{formatBookingDate(checkOut)}</strong></div><div><span>GUESTS</span><strong>{adults} {adults === 1 ? 'adult' : 'adults'}{children > 0 ? ` · ${children} ${children === 1 ? 'child' : 'children'}` : ''}</strong></div></div>
+        <div className="booking-review-total"><span>{nights} {nights === 1 ? 'night' : 'nights'} × {formatPrice(property.price_per_night)}</span><strong>{formatPrice(calculateTotal(property.price_per_night, nights))}</strong></div>
+        <div className="booking-confirmation-info"><ShieldCheck size={17} /><p><strong>When is this confirmed?</strong><br />After you confirm below, the system immediately reserves the dates and confirms your booking. The host can view it in Guest bookings; host approval and payment are not part of this booking flow.</p></div>
+        <div className="booking-review-actions"><button type="button" className="button button-outline" onClick={() => setBookingReviewOpen(false)} disabled={busy}>Keep editing</button><button type="button" className="button button-dark" onClick={() => void confirmBooking()} disabled={busy}>{busy ? 'Confirming your stay…' : 'Confirm & book'} {!busy && <ArrowRight size={16} />}</button></div>
+      </section>
+    </div>}
     {galleryOpen && propertyImages.length > 0 && <div className="gallery-lightbox" role="dialog" aria-modal="true" aria-label={`${property.title} photo gallery`} onClick={event => { if (event.target === event.currentTarget) setGalleryOpen(false) }}>
       <button type="button" className="gallery-lightbox-close" onClick={() => setGalleryOpen(false)} aria-label="Close photo gallery"><X size={21} /></button>
       <div className="gallery-lightbox-content"><div className="gallery-lightbox-heading"><span className="eyebrow"><Building2 size={14} /> A CLOSER LOOK</span><span aria-live="polite">{selectedImage + 1} / {propertyImages.length}</span></div><img key={selectedImage} src={propertyImages[selectedImage]} alt={`${property.title} photo ${selectedImage + 1}`} /><div className="gallery-lightbox-controls"><button type="button" onClick={() => moveGallery(-1)} aria-label="Previous photo"><ArrowLeft size={17} /> Previous</button><span>Use ← and → keys to browse</span><button type="button" onClick={() => moveGallery(1)} aria-label="Next photo">Next <ArrowRight size={17} /></button></div><div className="gallery-lightbox-thumbnails">{propertyImages.map((image, index) => <button key={`${image}-${index}`} className={index === selectedImage ? 'is-active' : ''} type="button" onClick={() => setSelectedImage(index)} aria-label={`Show photo ${index + 1}`} aria-current={index === selectedImage}><img src={image} alt="" /></button>)}</div></div>
@@ -769,6 +801,7 @@ function AccountPage() {
   const { user, role, configured } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const returnTo = searchParams.get('returnTo')
   const [mode, setMode] = useState<'signin' | 'signup'>(searchParams.get('mode') === 'signup' ? 'signup' : 'signin')
   const [selectedRole, setSelectedRole] = useState<UserRole>(searchParams.get('role') === 'host' ? 'host' : 'guest')
   const [email, setEmail] = useState('')
@@ -802,10 +835,11 @@ function AccountPage() {
         const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: name.trim(), role: selectedRole } } })
         if (error) throw error
         if (!data.session) setNotice({ text: 'Your account is ready. Check your email to confirm your address, then sign in.', kind: 'success' })
-        else navigate(selectedRole === 'host' ? '/host' : '/account')
+        else navigate(returnTo?.startsWith('/properties/') ? returnTo : selectedRole === 'host' ? '/host' : '/account')
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) throw error
+        if (returnTo?.startsWith('/properties/')) navigate(returnTo, { replace: true })
       }
     } catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
     finally { setBusy(false) }
@@ -832,7 +866,7 @@ function AccountPage() {
     {notice && <Notice kind={notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
     {loadingBookings ? <Loading label="Gathering your bookings…" /> : bookings.length ? <div className="booking-list">{bookings.map(booking => <article className="booking-row" key={booking.id}>
       <div className="booking-property-thumb">{booking.property?.image_url ? <img src={booking.property.image_url} alt="" /> : <div className="photo-placeholder"><span>tk</span></div>}</div>
-      <div className="booking-details"><span className={`status-pill ${booking.status === 'Active' ? 'status-live' : 'status-paused'}`}><span />{booking.status}</span><h3>{booking.property?.title ?? 'A lovely stay'}</h3><span className="muted-line"><MapPin size={13} /> {booking.property?.location}</span>{role === 'host' && <span className="guest-name"><Users size={13} /> Guest: {booking.guest_name}</span>}<span className="booking-guest-summary"><Users size={13} /> {booking.adults} {booking.adults === 1 ? 'adult' : 'adults'}{booking.children > 0 && ` · ${booking.children} ${booking.children === 1 ? 'child' : 'children'}`}{booking.infants > 0 && ` · ${booking.infants} ${booking.infants === 1 ? 'infant' : 'infants'}`}{booking.pets > 0 && ` · ${booking.pets} ${booking.pets === 1 ? 'pet' : 'pets'}`}</span></div>
+      <div className="booking-details"><span className={`status-pill ${booking.status === 'Active' ? 'status-live' : 'status-paused'}`}><span />{booking.status === 'Active' ? 'Confirmed' : booking.status}</span><h3>{booking.property?.title ?? 'A lovely stay'}</h3><span className="muted-line"><MapPin size={13} /> {booking.property?.location}</span>{role === 'host' && <span className="guest-name"><Users size={13} /> Guest: {booking.guest_name}</span>}{role === 'host' && booking.status === 'Active' && <span className="guest-name"><Check size={13} /> Confirmed automatically by the booking system</span>}<span className="booking-guest-summary"><Users size={13} /> {booking.adults} {booking.adults === 1 ? 'adult' : 'adults'}{booking.children > 0 && ` · ${booking.children} ${booking.children === 1 ? 'child' : 'children'}`}{booking.infants > 0 && ` · ${booking.infants} ${booking.infants === 1 ? 'infant' : 'infants'}`}{booking.pets > 0 && ` · ${booking.pets} ${booking.pets === 1 ? 'pet' : 'pets'}`}</span></div>
       <div className="booking-dates"><span>CHECK IN <strong>{formatBookingDate(booking.check_in)}</strong></span><span>CHECK OUT <strong>{formatBookingDate(booking.check_out)}</strong></span></div>
       <div className="booking-total"><span>TOTAL</span><strong>{formatPrice(booking.total_price)}</strong></div>
       {role === 'guest' && booking.status === 'Active' && <div className="booking-actions">{editingId === booking.id ? <div className="inline-date-edit"><input aria-label="New check-in" type="date" min={today} value={editCheckIn} onChange={e => setEditCheckIn(e.target.value)} /><input aria-label="New check-out" type="date" min={editCheckIn || today} value={editCheckOut} onChange={e => setEditCheckOut(e.target.value)} /><button className="button button-dark button-small" onClick={() => void changeDates(booking)}>Save</button><button className="text-button" onClick={() => setEditingId(null)}>Cancel</button></div> : <><button className="button button-outline button-small" onClick={() => { setEditingId(booking.id); setEditCheckIn(booking.check_in); setEditCheckOut(booking.check_out) }}>Change dates</button><button className="text-button delete-action" onClick={() => void cancel(booking)}>Cancel booking</button></>}</div>}

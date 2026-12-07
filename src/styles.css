@@ -357,6 +357,31 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .booking-card-topline .eyebrow { font-size: 8px; letter-spacing: 1px; }
 .booking-live-dot { display: inline-flex; align-items: center; gap: 5px; color: #77876c; font-size: 7px; font-weight: 700; letter-spacing: .7px; }
 .booking-live-dot::before { width: 6px; height: 6px; border-radius: 50%; background: #88a675; box-shadow: 0 0 0 3px rgba(136,166,117,.13); content: ""; }
+.booking-signin-prompt { margin: -4px 0 0; color: #858b80; font-size: 10px; line-height: 1.6; text-align: center; }
+.booking-view-link { display: inline-flex; align-items: center; gap: 5px; margin: -5px 0 12px; color: #52694a; font-size: 11px; font-weight: 700; }
+.booking-review-backdrop { position: fixed; z-index: 90; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 22px; background: rgba(18, 25, 19, .68); backdrop-filter: blur(11px); animation: booking-backdrop-in .18s ease both; }
+@keyframes booking-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+.booking-review-dialog { width: min(490px, 100%); padding: 27px; border: 1px solid rgba(222, 230, 216, .9); border-radius: 14px; background: linear-gradient(145deg, #fff, #f8faf6); box-shadow: 0 28px 90px rgba(11, 19, 12, .32); animation: booking-dialog-in .22s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes booking-dialog-in { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.booking-review-heading { display: flex; align-items: center; justify-content: space-between; }
+.booking-review-heading .eyebrow { color: #77876e; }
+.booking-review-close { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid #e6e9e2; border-radius: 50%; color: #6b7565; background: white; cursor: pointer; }
+.booking-review-close:hover:not(:disabled) { background: #f0f3ed; }
+.booking-review-dialog h2 { margin: 14px 0 5px; color: #30382e; font: 700 27px var(--serif); letter-spacing: -.7px; }
+.booking-review-property { display: grid; gap: 5px; margin: 0; color: #4a5444; font-size: 13px; font-weight: 700; }
+.booking-review-property > span { display: inline-flex; align-items: center; gap: 5px; color: #898f83; font-size: 10px; font-weight: 500; }
+.booking-review-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 21px; padding: 15px 0; border-top: 1px solid #e9ece5; border-bottom: 1px solid #e9ece5; }
+.booking-review-summary > div { display: grid; align-content: start; gap: 6px; }
+.booking-review-summary > div > span { color: #8b9185; font-size: 8px; font-weight: 700; letter-spacing: .8px; }
+.booking-review-summary strong { color: #41493c; font-size: 10px; line-height: 1.45; }
+.booking-review-total { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; color: #777e72; font-size: 11px; }
+.booking-review-total strong { color: #30392e; font: 750 20px var(--serif); }
+.booking-confirmation-info { display: flex; align-items: flex-start; gap: 10px; padding: 13px; border: 1px solid #dfe8d9; border-radius: 8px; color: #66785d; background: linear-gradient(120deg, #f3f7ef, #f8faf5); }
+.booking-confirmation-info > svg { flex: 0 0 auto; margin-top: 1px; }
+.booking-confirmation-info p { margin: 0; color: #697363; font-size: 10px; line-height: 1.65; }
+.booking-confirmation-info strong { color: #3e5037; font-size: 10px; }
+.booking-review-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 19px; }
+.booking-review-actions .button { min-height: 42px; font-size: 10px; }
 .booking-price strong { font: 750 29.7px var(--serif); letter-spacing: -.8px; }
 .booking-price > span { color: #8a8d83; font-size: 13.07px; }
 .booking-card-note { margin: 5px 0 19px; color: #8d8f85; font-size: 11.88px; }
@@ -678,6 +703,13 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .gallery-lightbox-controls > span { display: none; }
   .gallery-lightbox-thumbnails button { width: 58px; height: 43px; }
   .booking-card { position: static; }
+  .booking-review-backdrop { align-items: end; padding: 8px; }
+  .booking-review-dialog { max-height: calc(100dvh - 16px); overflow-y: auto; padding: 20px 16px; border-radius: 13px 13px 9px 9px; }
+  .booking-review-dialog h2 { font-size: 23px; }
+  .booking-review-summary { gap: 5px; }
+  .booking-review-summary strong { font-size: 9px; }
+  .booking-review-actions { display: grid; grid-template-columns: 1fr 1.2fr; }
+  .booking-review-actions .button { min-width: 0; padding-inline: 9px; font-size: 9px; }
   .similar-stays-section { margin-top: 39px; padding: 21px 16px; }
   .similar-stays-heading { align-items: flex-start; flex-direction: column; gap: 13px; margin-bottom: 18px; }
   .similar-stays-heading h2 { font-size: 25px; }
