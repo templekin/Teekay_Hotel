@@ -439,6 +439,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .status-pill { width: fit-content; display: inline-flex; gap: 6px; align-items: center; padding: 4px 7px; border-radius: 20px; font-size: 9.5px; font-weight: 600; }
 .status-pill > span { width: 5px; height: 5px; border-radius: 50%; background: #64845c; }
 .status-live { color: #607955; background: #eff3eb; }
+.status-pending { color: #94723d; background: #f7f1e4; }
+.status-pending > span { background: #c39b54; }
 .status-paused { color: #939188; background: #f0efeb; }
 .status-paused > span { background: #a4a298; }
 .host-property-price { display: flex; flex-direction: column; gap: 4px; }
@@ -508,11 +510,17 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .booking-details h3 { margin: 6px 0 5px; }
 .booking-guest-summary { display: flex; align-items: center; gap: 5px; margin-top: 6px; color: #687560; font-size: 10px; }
 .guest-name { display: flex; align-items: center; gap: 4px; margin-top: 6px; color: #85877d; font-size: 10.69px; }
+.booking-host-message { display: grid; gap: 3px; margin: 9px 0 0; padding: 8px 10px; border-left: 2px solid #89987b; background: #f5f5ef; color: #666b60; font-size: 10px; line-height: 1.5; }
+.booking-host-message strong { color: #485342; font-size: 9px; text-transform: uppercase; letter-spacing: .5px; }
 .booking-dates { display: flex; flex-direction: column; gap: 8px; }
 .booking-dates span, .booking-total > span { display: flex; flex-direction: column; gap: 3px; color: #989990; font-size: 8.32px; font-weight: 700; letter-spacing: .8px; }
 .booking-dates strong { color: #53584f; font-size: 10.69px; font-weight: 500; letter-spacing: 0; }
 .booking-total strong { color: #343a30; font: 700 15.44px var(--serif); }
 .booking-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.booking-host-actions { grid-column: 2 / -1; width: min(100%, 430px); align-items: stretch; margin-top: -5px; }
+.booking-host-actions .form-field { gap: 5px; }
+.booking-host-actions textarea { width: 100%; resize: vertical; padding: 8px 9px; border: 1px solid #e3e2da; border-radius: 4px; color: #53584f; background: #fff; font: inherit; font-size: 10px; }
+.booking-host-actions > div { display: flex; gap: 8px; }
 .inline-date-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .inline-date-edit input { width: 118px; min-width: 0; padding: 7px 4px; border: 1px solid #e3e2da; border-radius: 4px; color: #5b6156; font-size: 9.5px; }
 .inline-date-edit .button { min-width: 60px; }

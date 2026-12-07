@@ -48,20 +48,31 @@ create table if not exists public.bookings (
   check_in date not null,
   check_out date not null,
   total_price numeric(14, 2) not null default 0,
-  status text not null default 'Active' check (status in ('Active', 'Cancelled')),
+  status text not null default 'Pending',
+  host_message text not null default '',
   created_at timestamptz not null default now(),
-  constraint bookings_dates_valid check (check_out > check_in),
-  constraint bookings_no_date_overlap
-    exclude using gist (
-      property_id with =,
-      daterange(check_in, check_out, '[)') with &&
-    ) where (status = 'Active')
+  constraint bookings_dates_valid check (check_out > check_in)
 );
 
 alter table public.bookings add column if not exists adults integer not null default 1;
 alter table public.bookings add column if not exists children integer not null default 0;
 alter table public.bookings add column if not exists infants integer not null default 0;
 alter table public.bookings add column if not exists pets integer not null default 0;
+alter table public.bookings add column if not exists host_message text not null default '';
+
+alter table public.bookings drop constraint if exists bookings_status_check;
+alter table public.bookings drop constraint if exists bookings_status_valid;
+update public.bookings set status = 'Confirmed' where status = 'Active';
+alter table public.bookings alter column status set default 'Pending';
+alter table public.bookings
+  add constraint bookings_status_valid check (status in ('Pending', 'Confirmed', 'Declined', 'Cancelled'));
+alter table public.bookings drop constraint if exists bookings_no_date_overlap;
+alter table public.bookings
+  add constraint bookings_no_date_overlap
+  exclude using gist (
+    property_id with =,
+    daterange(check_in, check_out, '[)') with &&
+  ) where (status = 'Confirmed');
 
 create index if not exists properties_host_id_idx on public.properties(host_id);
 create index if not exists properties_browse_idx on public.properties(is_listed, price_per_night);
@@ -250,36 +261,77 @@ as $$
 declare
   nightly_rate numeric(12, 2);
   property_guest_limit integer;
+  host_decision boolean := false;
 begin
   if tg_op = 'INSERT' then
     if auth.uid() is null or new.guest_id <> auth.uid()
       or public.shortlet_role() <> 'guest' then
       raise exception 'Only a guest can create their own booking.';
     end if;
-    if new.status <> 'Active' then
-      raise exception 'New bookings must be active.';
+    if new.status <> 'Pending' or new.host_message <> '' then
+      raise exception 'New bookings must be pending owner review.';
     end if;
   else
-    if auth.uid() is null or old.guest_id <> auth.uid()
-      or public.shortlet_role() <> 'guest' then
-      raise exception 'Only the booking guest can update their booking.';
+    if auth.uid() is null then
+      raise exception 'Sign in to update this booking.';
     end if;
-    if old.status <> 'Active' or new.guest_id <> old.guest_id
-      or new.property_id <> old.property_id
-      or new.guest_name <> old.guest_name
-      or new.adults <> old.adults
-      or new.children <> old.children
-      or new.infants <> old.infants
-      or new.pets <> old.pets
-      or new.created_at <> old.created_at then
-      raise exception 'This booking cannot be changed.';
-    end if;
-    if new.status = 'Cancelled'
-      and (new.check_in <> old.check_in or new.check_out <> old.check_out) then
-      raise exception 'Cancel the booking separately from changing its dates.';
-    end if;
-    if new.status not in ('Active', 'Cancelled') then
-      raise exception 'Invalid booking status.';
+    if public.shortlet_role() = 'host'
+      and exists (
+        select 1 from public.properties p
+        where p.id = old.property_id and p.host_id = auth.uid()
+      ) then
+      if old.status <> 'Pending' or new.status not in ('Confirmed', 'Declined')
+        or new.guest_id <> old.guest_id
+        or new.property_id <> old.property_id
+        or new.guest_name <> old.guest_name
+        or new.adults <> old.adults
+        or new.children <> old.children
+        or new.infants <> old.infants
+        or new.pets <> old.pets
+        or new.check_in <> old.check_in
+        or new.check_out <> old.check_out
+        or new.total_price <> old.total_price
+        or new.created_at <> old.created_at then
+        raise exception 'Hosts can only decide pending requests for their own properties.';
+      end if;
+      host_decision := true;
+      if char_length(btrim(new.host_message)) > 500 then
+        raise exception 'Owner messages must be 500 characters or fewer.';
+      end if;
+      if btrim(new.host_message) = '' then
+        new.host_message := case new.status
+          when 'Confirmed' then 'Your booking request has been confirmed by the property owner.'
+          else 'The property owner could not accept this booking request.'
+        end;
+      else
+        new.host_message := btrim(new.host_message);
+      end if;
+      if new.status = 'Declined' then
+        new.total_price := old.total_price;
+        return new;
+      end if;
+    elsif old.guest_id = auth.uid() and public.shortlet_role() = 'guest' then
+      if old.status not in ('Pending', 'Confirmed')
+        or new.guest_id <> old.guest_id
+        or new.property_id <> old.property_id
+        or new.guest_name <> old.guest_name
+        or new.adults <> old.adults
+        or new.children <> old.children
+        or new.infants <> old.infants
+        or new.pets <> old.pets
+        or new.host_message <> old.host_message
+        or new.created_at <> old.created_at then
+        raise exception 'This booking cannot be changed.';
+      end if;
+      if new.status not in (old.status, 'Cancelled') then
+        raise exception 'Guests cannot confirm or decline their own requests.';
+      end if;
+      if new.status = 'Cancelled'
+        and (new.check_in <> old.check_in or new.check_out <> old.check_out) then
+        raise exception 'Cancel the booking separately from changing its dates.';
+      end if;
+    else
+      raise exception 'Only the guest or property owner can update this booking.';
     end if;
   end if;
 
@@ -316,7 +368,11 @@ begin
   end if;
 
   new.guest_name := btrim(new.guest_name);
-  new.total_price := nightly_rate * (new.check_out - new.check_in);
+  if host_decision then
+    new.total_price := old.total_price;
+  else
+    new.total_price := nightly_rate * (new.check_out - new.check_in);
+  end if;
   return new;
 end;
 $$;
@@ -383,7 +439,7 @@ create policy "Guests can create their own bookings"
   on public.bookings for insert to authenticated
   with check (
     guest_id = (select auth.uid())
-    and status = 'Active'
+    and status = 'Pending'
     and (select public.shortlet_role()) = 'guest'
   );
 
@@ -392,13 +448,33 @@ create policy "Guests can update their own bookings"
   on public.bookings for update to authenticated
   using (
     guest_id = (select auth.uid())
-    and status = 'Active'
+    and status in ('Pending', 'Confirmed')
     and (select public.shortlet_role()) = 'guest'
   )
   with check (
     guest_id = (select auth.uid())
-    and status in ('Active', 'Cancelled')
+    and status in ('Pending', 'Confirmed', 'Cancelled')
     and (select public.shortlet_role()) = 'guest'
+  );
+
+drop policy if exists "Hosts can decide bookings for their properties" on public.bookings;
+create policy "Hosts can decide bookings for their properties"
+  on public.bookings for update to authenticated
+  using (
+    status = 'Pending'
+    and (select public.shortlet_role()) = 'host'
+    and exists (
+      select 1 from public.properties p
+      where p.id = property_id and p.host_id = (select auth.uid())
+    )
+  )
+  with check (
+    status in ('Confirmed', 'Declined')
+    and (select public.shortlet_role()) = 'host'
+    and exists (
+      select 1 from public.properties p
+      where p.id = property_id and p.host_id = (select auth.uid())
+    )
   );
 
 grant select on public.properties to anon, authenticated;

@@ -30,6 +30,7 @@ class QueryStub {
   update(...values) { return this.add('update', ...values) }
   delete(...values) { return this.add('delete', ...values) }
   eq(...values) { return this.add('eq', ...values) }
+  in(...values) { return this.add('in', ...values) }
   order(...values) { return this.add('order', ...values) }
   ilike(...values) { return this.add('ilike', ...values) }
   lte(...values) { return this.add('lte', ...values) }
@@ -145,6 +146,53 @@ describe('REST API authentication and roles', () => {
     expect(await request(`/api/bookings/${propertyId}`, { ...headers, method: 'PATCH', body: { check_in: '2099-06-10', check_out: '2099-06-12' } })).toMatchObject({ status: 403 })
     expect(await request(`/api/bookings/${propertyId}`, { ...headers, method: 'DELETE' })).toMatchObject({ status: 403 })
     expect(mocks.from).not.toHaveBeenCalled()
+  })
+
+  it('blocks guests from deciding booking requests', async () => {
+    expect(await request(`/api/bookings/${propertyId}/decision`, {
+      method: 'PATCH',
+      token: 'guest-token',
+      body: { status: 'Confirmed' },
+    })).toMatchObject({ status: 403 })
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
+
+  it('lets hosts decide a pending booking and sends an optional in-app message', async () => {
+    const decision = { status: 'Confirmed', host_message: 'Looking forward to hosting you.' }
+    mocks.queryResult = { data: { id: propertyId, ...decision }, error: null }
+    expect(await request(`/api/bookings/${propertyId}/decision`, {
+      method: 'PATCH',
+      token: 'host-token',
+      body: decision,
+    })).toMatchObject({ status: 200, body: decision })
+    expect(mocks.calls.find(call => call.method === 'update')).toEqual({
+      table: 'bookings',
+      method: 'update',
+      values: [decision],
+    })
+    expect(mocks.calls).toContainEqual({ table: 'bookings', method: 'eq', values: ['status', 'Pending'] })
+  })
+
+  it('rejects invalid booking decisions and messages', async () => {
+    expect(await request(`/api/bookings/${propertyId}/decision`, {
+      method: 'PATCH',
+      token: 'host-token',
+      body: { status: 'Active' },
+    })).toMatchObject({ status: 400 })
+    expect(await request(`/api/bookings/${propertyId}/decision`, {
+      method: 'PATCH',
+      token: 'host-token',
+      body: { status: 'Declined', host_message: 'x'.repeat(501) },
+    })).toMatchObject({ status: 400 })
+  })
+
+  it('reports a conflict when an owner tries to confirm dates already reserved', async () => {
+    mocks.queryResult = { data: null, error: { code: '23P01', message: 'conflicting key value violates exclusion constraint' } }
+    expect(await request(`/api/bookings/${propertyId}/decision`, {
+      method: 'PATCH',
+      token: 'host-token',
+      body: { status: 'Confirmed' },
+    })).toMatchObject({ status: 409, body: { error: expect.stringMatching(/already booked/) } })
   })
 })
 
@@ -300,6 +348,7 @@ describe('booking CRUD endpoints', () => {
     expect(await request(`/api/bookings/${propertyId}`, { method: 'PATCH', token: 'guest-token', body: patch })).toMatchObject({ status: 200 })
     expect(mocks.calls.find(call => call.method === 'update')).toEqual({ table: 'bookings', method: 'update', values: [patch] })
     expect(mocks.calls).toContainEqual({ table: 'bookings', method: 'eq', values: ['guest_id', users['guest-token'].id] })
+    expect(mocks.calls).toContainEqual({ table: 'bookings', method: 'in', values: ['status', ['Pending', 'Confirmed']] })
   })
 
   it('reads bookings according to the authenticated role and owner', async () => {
@@ -330,5 +379,6 @@ describe('booking CRUD endpoints', () => {
       method: 'update',
       values: [{ status: 'Cancelled' }],
     })
+    expect(mocks.calls).toContainEqual({ table: 'bookings', method: 'in', values: ['status', ['Pending', 'Confirmed']] })
   })
 })

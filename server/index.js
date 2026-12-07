@@ -8,6 +8,7 @@ import { createClient } from '@supabase/supabase-js'
 import {
   isUuid,
   validateBookingDatePatch,
+  validateBookingDecision,
   validateBookingInput,
   validatePropertyInput,
 } from './propertyValidation.js'
@@ -241,6 +242,20 @@ app.post('/api/bookings', requireSupabase, authenticate, requireRole('guest'), a
   return res.status(201).json(data)
 })
 
+app.patch('/api/bookings/:id/decision', requireSupabase, authenticate, requireRole('host'), validateId, async (req, res) => {
+  const result = validateBookingDecision(req.body)
+  if (result.error) return res.status(400).json({ error: result.error })
+  const { data, error } = await req.db.from('bookings')
+    .update(result.value)
+    .eq('id', req.params.id)
+    .eq('status', 'Pending')
+    .select('*')
+    .maybeSingle()
+  if (error) return apiError(res, error)
+  if (!data) return res.status(404).json({ error: 'This pending booking request could not be found for your property.' })
+  return res.json(data)
+})
+
 app.patch('/api/bookings/:id', requireSupabase, authenticate, requireRole('guest'), validateId, async (req, res) => {
   const result = validateBookingDatePatch(req.body, todayUtc())
   if (result.error) return res.status(400).json({ error: result.error })
@@ -248,11 +263,11 @@ app.patch('/api/bookings/:id', requireSupabase, authenticate, requireRole('guest
     .update(result.value)
     .eq('id', req.params.id)
     .eq('guest_id', req.user.id)
-    .eq('status', 'Active')
+    .in('status', ['Pending', 'Confirmed'])
     .select('*')
     .maybeSingle()
   if (error) return apiError(res, error)
-  if (!data) return res.status(404).json({ error: 'Your active booking could not be found.' })
+  if (!data) return res.status(404).json({ error: 'Your pending or confirmed booking could not be found.' })
   return res.json(data)
 })
 
@@ -261,11 +276,11 @@ app.delete('/api/bookings/:id', requireSupabase, authenticate, requireRole('gues
     .update({ status: 'Cancelled' })
     .eq('id', req.params.id)
     .eq('guest_id', req.user.id)
-    .eq('status', 'Active')
+    .in('status', ['Pending', 'Confirmed'])
     .select('*')
     .maybeSingle()
   if (error) return apiError(res, error)
-  if (!data) return res.status(404).json({ error: 'Your active booking could not be found.' })
+  if (!data) return res.status(404).json({ error: 'Your pending or confirmed booking could not be found.' })
   return res.json(data)
 })
 

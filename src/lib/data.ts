@@ -81,6 +81,13 @@ export async function cancelBooking(id: string) {
   return apiRequest<Booking>(`/bookings/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
+export async function decideBooking(id: string, status: 'Confirmed' | 'Declined', host_message: string) {
+  return apiRequest<Booking>(`/bookings/${encodeURIComponent(id)}/decision`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, host_message }),
+  })
+}
+
 export async function getBookings() {
   return apiRequest<Booking[]>('/bookings')
 }

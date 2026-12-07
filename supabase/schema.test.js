@@ -12,19 +12,24 @@ describe('Supabase schema contract', () => {
     for (const column of ['id uuid', 'host_id uuid', 'title text', 'location text', 'price_per_night numeric', 'image_url text', 'image_urls text[]', 'video_url text', 'apartment_features text[]', 'apartment_amenities text[]', 'property_amenities text[]', 'property_rules text[]', 'bedrooms integer', 'beds integer', 'bathrooms integer', 'max_guests integer', 'is_listed boolean', 'created_at timestamptz']) {
       expect(schema).toContain(column)
     }
-    for (const column of ['id uuid', 'property_id uuid', 'guest_id uuid', 'guest_name text', 'adults integer', 'children integer', 'infants integer', 'pets integer', 'check_in date', 'check_out date', 'total_price numeric', "status text not null default 'Active'", 'created_at timestamptz']) {
+    for (const column of ['id uuid', 'property_id uuid', 'guest_id uuid', 'guest_name text', 'adults integer', 'children integer', 'infants integer', 'pets integer', 'check_in date', 'check_out date', 'total_price numeric', "status text not null default 'Pending'", "host_message text not null default ''", 'created_at timestamptz']) {
       expect(schema).toContain(column)
     }
   })
 
-  it('enforces user ownership, the two account roles, and active-booking conflict prevention', () => {
+  it('enforces user ownership, owner decisions, and confirmed-booking conflict prevention', () => {
     expect(schema).toContain("selected_role not in ('host', 'guest')")
     expect(schema).toContain("new.guest_id <> auth.uid()")
     expect(schema).toContain("public.shortlet_role()) = 'host'")
     expect(schema).toContain("public.shortlet_role()) = 'guest'")
     expect(schema).toContain("exclude using gist")
     expect(schema).toContain("daterange(check_in, check_out, '[)') with &&")
-    expect(schema).toContain("where (status = 'Active')")
+    expect(schema).toContain("where (status = 'Confirmed')")
+    expect(schema).toContain("and status = 'Pending'")
+    expect(schema).toContain("status in ('Confirmed', 'Declined')")
+    expect(schema).toContain('"Hosts can decide bookings for their properties"')
+    expect(schema).toContain('new.host_message')
+    expect(schema).toContain("status in ('Pending', 'Confirmed', 'Cancelled')")
     expect(schema).toContain("constraint = 'bookings_guest_capacity_valid'")
     expect(schema).toContain('new.adults + new.children > property_guest_limit')
     expect(schema).toContain('alter table public.bookings add column if not exists adults integer not null default 1')

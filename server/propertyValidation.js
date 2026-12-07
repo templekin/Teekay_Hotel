@@ -20,6 +20,7 @@ const PROPERTY_FIELDS = new Set(['title', 'location', 'price_per_night', 'image_
 const BOOKING_GUEST_FIELDS = ['adults', 'children', 'infants', 'pets']
 const BOOKING_CREATE_FIELDS = new Set(['property_id', 'guest_name', 'check_in', 'check_out', ...BOOKING_GUEST_FIELDS])
 const BOOKING_DATE_FIELDS = new Set(['check_in', 'check_out'])
+const BOOKING_DECISION_STATUSES = new Set(['Confirmed', 'Declined'])
 
 export function isUuid(value) {
   return typeof value === 'string' && UUID_PATTERN.test(value)
@@ -175,4 +176,16 @@ export function validateBookingDatePatch(input, today) {
   const dateError = validateBookingDates(input.check_in, input.check_out, today)
   if (dateError) return { error: dateError }
   return { value: { check_in: input.check_in, check_out: input.check_out } }
+}
+
+export function validateBookingDecision(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Send a booking decision as a JSON object.' }
+  const unsupported = Object.keys(input).find(key => !['status', 'host_message'].includes(key))
+  if (unsupported) return { error: `Unsupported booking decision field: ${unsupported}.` }
+  if (!BOOKING_DECISION_STATUSES.has(input.status)) return { error: 'Choose Confirmed or Declined for this booking request.' }
+  const hostMessage = input.host_message ?? ''
+  if (typeof hostMessage !== 'string' || hostMessage.trim().length > 500) {
+    return { error: 'Your message must be 500 characters or fewer.' }
+  }
+  return { value: { status: input.status, host_message: hostMessage.trim() } }
 }

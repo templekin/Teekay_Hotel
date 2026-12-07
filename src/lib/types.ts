@@ -1,5 +1,5 @@
 export type UserRole = 'host' | 'guest'
-export type BookingStatus = 'Active' | 'Cancelled'
+export type BookingStatus = 'Pending' | 'Confirmed' | 'Declined' | 'Cancelled'
 
 export interface Property {
   id: string
@@ -35,6 +35,7 @@ export interface Booking {
   check_out: string
   total_price: number
   status: BookingStatus
+  host_message: string
   created_at: string
   property?: Pick<Property, 'id' | 'title' | 'location' | 'image_url' | 'price_per_night' | 'host_id'>
 }

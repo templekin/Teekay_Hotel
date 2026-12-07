@@ -5,7 +5,7 @@ import { Layout } from './components/Layout'
 import { BrandGlyph } from './components/BrandGlyph'
 import { BrandLockup } from './components/BrandLockup'
 import { useAuth } from './lib/auth'
-import { cancelBooking, createBooking, getBookings, getProperty, hostProperties, listProperties, removeProperty, saveProperty, updateBookingDates, uploadPropertyImage, uploadPropertyVideo } from './lib/data'
+import { cancelBooking, createBooking, decideBooking, getBookings, getProperty, hostProperties, listProperties, removeProperty, saveProperty, updateBookingDates, uploadPropertyImage, uploadPropertyVideo } from './lib/data'
 import { formatPrice, getErrorMessage, type Booking, type Property, type UserRole } from './lib/types'
 import { bookingTodayUtc, calculateTotal, formatBookingDate, nightsBetween, validateBookingDates, validatePropertyImage, validatePropertyVideo } from './lib/bookingRules'
 import { supabase } from './lib/supabase'
@@ -240,7 +240,7 @@ function CatalogPage() {
         <div className="journey-steps">
           <article><span className="journey-step-number">01</span><div><h3>Find your somewhere</h3><p>Search a town or neighbourhood. Set a nightly budget to keep the good options in reach.</p></div></article>
           <article><span className="journey-step-number">02</span><div><h3>Pick your dates</h3><p>Open a stay, choose check-in and check-out, and see your nights and total before you book.</p></div></article>
-          <article><span className="journey-step-number">03</span><div><h3>Come on in</h3><p>New here? Create an account and choose “Find a stay.” Book as a guest, then change dates or cancel from My bookings.</p></div></article>
+          <article><span className="journey-step-number">03</span><div><h3>Come on in</h3><p>New here? Create an account and choose “Find a stay.” Send a booking request, then follow the owner’s decision in My bookings.</p></div></article>
         </div>
         <details className="journey-tip"><summary>Little tips to make searching easier</summary><p>On a phone, tap each date field to open your calendar. On a computer, you can type the dates or use the calendar button. If a date range is taken, try moving check-in or check-out by a night.</p></details>
       </section>
@@ -494,7 +494,7 @@ function PropertyPage() {
         pets,
       })
       setBookingReviewOpen(false)
-      setNotice({ text: 'Booking confirmed. Your dates are now reserved and the host can see your stay in Guest bookings.', kind: 'success' })
+      setNotice({ text: 'Your booking request has been sent to the property owner. It will be confirmed only after they accept it.', kind: 'success' })
     } catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
     finally { setBusy(false) }
   }
@@ -578,7 +578,7 @@ function PropertyPage() {
           {dateError && <p className="date-validation-hint" role="status">{dateError}</p>}
           <button className="button button-dark button-full" disabled={busy}>{user ? 'Review your booking' : 'Continue to book'} <ArrowRight size={17} /></button>
           {!user && <p className="booking-signin-prompt">You’ll be asked to sign in as a guest before placing your booking.</p>}
-          <p className="no-charge-note"><ShieldCheck size={13} /> Review your dates and total before you confirm</p>
+          <p className="no-charge-note"><ShieldCheck size={13} /> Review dates and total before sending your request</p>
         </form>
       </aside>
     </div>
@@ -589,8 +589,8 @@ function PropertyPage() {
         <p className="booking-review-property">{property.title}<span><MapPin size={13} /> {property.location}</span></p>
         <div className="booking-review-summary"><div><span>CHECK IN</span><strong>{formatBookingDate(checkIn)}</strong></div><div><span>CHECK OUT</span><strong>{formatBookingDate(checkOut)}</strong></div><div><span>GUESTS</span><strong>{adults} {adults === 1 ? 'adult' : 'adults'}{children > 0 ? ` · ${children} ${children === 1 ? 'child' : 'children'}` : ''}</strong></div></div>
         <div className="booking-review-total"><span>{nights} {nights === 1 ? 'night' : 'nights'} × {formatPrice(property.price_per_night)}</span><strong>{formatPrice(calculateTotal(property.price_per_night, nights))}</strong></div>
-        <div className="booking-confirmation-info"><ShieldCheck size={17} /><p><strong>When is this confirmed?</strong><br />After you confirm below, the system immediately reserves the dates and confirms your booking. The host can view it in Guest bookings; host approval and payment are not part of this booking flow.</p></div>
-        <div className="booking-review-actions"><button type="button" className="button button-outline" onClick={() => setBookingReviewOpen(false)} disabled={busy}>Keep editing</button><button type="button" className="button button-dark" onClick={() => void confirmBooking()} disabled={busy}>{busy ? 'Confirming your stay…' : 'Confirm & book'} {!busy && <ArrowRight size={16} />}</button></div>
+        <div className="booking-confirmation-info"><ShieldCheck size={17} /><p><strong>This is a request, not an instant confirmation.</strong><br />The property owner will review your dates and guest details, then confirm or decline. We’ll show their decision and any message in My bookings. Your dates are not reserved until the owner confirms.</p></div>
+        <div className="booking-review-actions"><button type="button" className="button button-outline" onClick={() => setBookingReviewOpen(false)} disabled={busy}>Keep editing</button><button type="button" className="button button-dark" onClick={() => void confirmBooking()} disabled={busy}>{busy ? 'Sending request…' : 'Send booking request'} {!busy && <ArrowRight size={16} />}</button></div>
       </section>
     </div>}
     {galleryOpen && propertyImages.length > 0 && <div className="gallery-lightbox" role="dialog" aria-modal="true" aria-label={`${property.title} photo gallery`} onClick={event => { if (event.target === event.currentTarget) setGalleryOpen(false) }}>
@@ -814,17 +814,22 @@ function AccountPage() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editCheckIn, setEditCheckIn] = useState('')
   const [editCheckOut, setEditCheckOut] = useState('')
+  const [hostMessages, setHostMessages] = useState<Record<string, string>>({})
   const today = bookingTodayUtc()
 
-  async function loadBookings() {
+  async function loadBookings(quiet = false) {
     if (!user || !role) return
-    setLoadingBookings(true)
+    if (!quiet) setLoadingBookings(true)
     try { setBookings(await getBookings()) }
     catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
-    finally { setLoadingBookings(false) }
+    finally { if (!quiet) setLoadingBookings(false) }
   }
 
-  useEffect(() => { void loadBookings() }, [user?.id, role])
+  useEffect(() => {
+    void loadBookings()
+    const interval = window.setInterval(() => void loadBookings(true), 15000)
+    return () => window.clearInterval(interval)
+  }, [user?.id, role])
 
   async function authenticate(event: FormEvent) {
     event.preventDefault()
@@ -861,16 +866,28 @@ function AccountPage() {
     catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
   }
 
+  async function decide(booking: Booking, status: 'Confirmed' | 'Declined') {
+    setBusy(true)
+    try {
+      await decideBooking(booking.id, status, hostMessages[booking.id] ?? '')
+      setHostMessages(messages => ({ ...messages, [booking.id]: '' }))
+      setNotice({ text: status === 'Confirmed' ? 'Booking confirmed. The guest can now see your decision and message.' : 'Booking declined. The guest can now see your decision and message.', kind: 'success' })
+      await loadBookings()
+    } catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
+    finally { setBusy(false) }
+  }
+
   if (user && role) return <div className="page-wrap bookings-page">
-    <div className="dashboard-hero account-hero"><div><span className="eyebrow">{role === 'host' ? 'THE PEOPLE YOU WELCOME' : 'THE GOOD DAYS AHEAD'}</span><h1>{role === 'host' ? 'Guest bookings' : 'My bookings'}</h1><p>{role === 'host' ? 'See who’s coming to your stays.' : 'All your little getaways, in one place.'}</p></div><Link to={role === 'host' ? '/host' : '/'} className="button button-outline">{role === 'host' ? 'Your dashboard' : 'Find another stay'} <ArrowUpRight size={16} /></Link></div>
+    <div className="dashboard-hero account-hero"><div><span className="eyebrow">{role === 'host' ? 'THE PEOPLE YOU WELCOME' : 'THE GOOD DAYS AHEAD'}</span><h1>{role === 'host' ? 'Guest bookings' : 'My bookings'}</h1><p>{role === 'host' ? 'Review requests and confirm the stays you can host.' : 'All your little getaways, in one place.'}</p></div><Link to={role === 'host' ? '/host' : '/'} className="button button-outline">{role === 'host' ? 'Your dashboard' : 'Find another stay'} <ArrowUpRight size={16} /></Link></div>
     {notice && <Notice kind={notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
     {loadingBookings ? <Loading label="Gathering your bookings…" /> : bookings.length ? <div className="booking-list">{bookings.map(booking => <article className="booking-row" key={booking.id}>
       <div className="booking-property-thumb">{booking.property?.image_url ? <img src={booking.property.image_url} alt="" /> : <div className="photo-placeholder"><span>tk</span></div>}</div>
-      <div className="booking-details"><span className={`status-pill ${booking.status === 'Active' ? 'status-live' : 'status-paused'}`}><span />{booking.status === 'Active' ? 'Confirmed' : booking.status}</span><h3>{booking.property?.title ?? 'A lovely stay'}</h3><span className="muted-line"><MapPin size={13} /> {booking.property?.location}</span>{role === 'host' && <span className="guest-name"><Users size={13} /> Guest: {booking.guest_name}</span>}{role === 'host' && booking.status === 'Active' && <span className="guest-name"><Check size={13} /> Confirmed automatically by the booking system</span>}<span className="booking-guest-summary"><Users size={13} /> {booking.adults} {booking.adults === 1 ? 'adult' : 'adults'}{booking.children > 0 && ` · ${booking.children} ${booking.children === 1 ? 'child' : 'children'}`}{booking.infants > 0 && ` · ${booking.infants} ${booking.infants === 1 ? 'infant' : 'infants'}`}{booking.pets > 0 && ` · ${booking.pets} ${booking.pets === 1 ? 'pet' : 'pets'}`}</span></div>
+      <div className="booking-details"><span className={`status-pill ${booking.status === 'Confirmed' ? 'status-live' : booking.status === 'Pending' ? 'status-pending' : 'status-paused'}`}><span />{booking.status}</span><h3>{booking.property?.title ?? 'A lovely stay'}</h3><span className="muted-line"><MapPin size={13} /> {booking.property?.location}</span>{role === 'host' && <span className="guest-name"><Users size={13} /> Guest: {booking.guest_name}</span>}<span className="booking-guest-summary"><Users size={13} /> {booking.adults} {booking.adults === 1 ? 'adult' : 'adults'}{booking.children > 0 && ` · ${booking.children} ${booking.children === 1 ? 'child' : 'children'}`}{booking.infants > 0 && ` · ${booking.infants} ${booking.infants === 1 ? 'infant' : 'infants'}`}{booking.pets > 0 && ` · ${booking.pets} ${booking.pets === 1 ? 'pet' : 'pets'}`}</span>{role === 'guest' && booking.host_message && <p className="booking-host-message"><strong>Message from the owner</strong>{booking.host_message}</p>}</div>
       <div className="booking-dates"><span>CHECK IN <strong>{formatBookingDate(booking.check_in)}</strong></span><span>CHECK OUT <strong>{formatBookingDate(booking.check_out)}</strong></span></div>
       <div className="booking-total"><span>TOTAL</span><strong>{formatPrice(booking.total_price)}</strong></div>
-      {role === 'guest' && booking.status === 'Active' && <div className="booking-actions">{editingId === booking.id ? <div className="inline-date-edit"><input aria-label="New check-in" type="date" min={today} value={editCheckIn} onChange={e => setEditCheckIn(e.target.value)} /><input aria-label="New check-out" type="date" min={editCheckIn || today} value={editCheckOut} onChange={e => setEditCheckOut(e.target.value)} /><button className="button button-dark button-small" onClick={() => void changeDates(booking)}>Save</button><button className="text-button" onClick={() => setEditingId(null)}>Cancel</button></div> : <><button className="button button-outline button-small" onClick={() => { setEditingId(booking.id); setEditCheckIn(booking.check_in); setEditCheckOut(booking.check_out) }}>Change dates</button><button className="text-button delete-action" onClick={() => void cancel(booking)}>Cancel booking</button></>}</div>}
-    </article>)}    </div> : <div className="empty-state bookings-empty"><div className="empty-icon"><CalendarDays size={22} /></div><span className="eyebrow">{role === 'host' ? 'THE GUEST BOOK IS OPEN' : 'YOUR NEXT STORY STARTS HERE'}</span><h3>{role === 'host' ? 'No bookings just yet' : 'Your next getaway is waiting'}</h3><p>{role === 'host' ? 'Keep your places listed so guests can discover them. New reservations for your own properties will appear here.' : 'Search for a place, choose your dates, and see your full nightly total before you book. After booking, come back here to change dates or cancel.'}</p>{role === 'guest' && <><Link to="/#stays" className="button button-dark">Explore stays <ArrowRight size={16} /></Link><details className="host-first-tip"><summary>What happens after I book?</summary><p>Your reservation shows up here right away. Choose “Change dates” to pick a different available stay, or “Cancel booking” if your plans change. Overlapping dates are automatically refused.</p></details></>}</div>}
+      {role === 'guest' && ['Pending', 'Confirmed'].includes(booking.status) && <div className="booking-actions">{booking.status === 'Confirmed' && (editingId === booking.id ? <div className="inline-date-edit"><input aria-label="New check-in" type="date" min={today} value={editCheckIn} onChange={e => setEditCheckIn(e.target.value)} /><input aria-label="New check-out" type="date" min={editCheckIn || today} value={editCheckOut} onChange={e => setEditCheckOut(e.target.value)} /><button className="button button-dark button-small" onClick={() => void changeDates(booking)}>Save</button><button className="text-button" onClick={() => setEditingId(null)}>Cancel</button></div> : <button className="button button-outline button-small" onClick={() => { setEditingId(booking.id); setEditCheckIn(booking.check_in); setEditCheckOut(booking.check_out) }}>Change dates</button>)}<button className="text-button delete-action" onClick={() => void cancel(booking)}>Cancel booking</button></div>}
+      {role === 'host' && booking.status === 'Pending' && <div className="booking-actions booking-host-actions"><label className="form-field"><span>MESSAGE TO GUEST (OPTIONAL)</span><textarea rows={2} maxLength={500} value={hostMessages[booking.id] ?? ''} onChange={event => setHostMessages(messages => ({ ...messages, [booking.id]: event.target.value }))} placeholder="Add a note with your decision" /></label><div><button className="button button-dark button-small" disabled={busy} onClick={() => void decide(booking, 'Confirmed')}>Confirm request</button><button className="button button-outline button-small" disabled={busy} onClick={() => void decide(booking, 'Declined')}>Decline</button></div></div>}
+    </article>)}    </div> : <div className="empty-state bookings-empty"><div className="empty-icon"><CalendarDays size={22} /></div><span className="eyebrow">{role === 'host' ? 'THE GUEST BOOK IS OPEN' : 'YOUR NEXT STORY STARTS HERE'}</span><h3>{role === 'host' ? 'No booking requests yet' : 'Your next getaway is waiting'}</h3><p>{role === 'host' ? 'Keep your places listed so guests can discover them. New booking requests for your properties will appear here for your review.' : 'Search for a place, choose your dates, and send a booking request. The property owner will confirm or decline it here.'}</p>{role === 'guest' && <><Link to="/#stays" className="button button-dark">Explore stays <ArrowRight size={16} /></Link><details className="host-first-tip"><summary>What happens after I book?</summary><p>Your request appears here as Pending while the property owner reviews it. You’ll see their decision and any message on this page. Only confirmed bookings reserve the dates.</p></details></>}</div>}
   </div>
 
   return <div className="page-wrap auth-page">
