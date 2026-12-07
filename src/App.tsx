@@ -351,6 +351,7 @@ function PropertyPage() {
   const [similarLoading, setSimilarLoading] = useState(false)
   const [similarError, setSimilarError] = useState('')
   const [selectedImage, setSelectedImage] = useState(0)
+  const [galleryOpen, setGalleryOpen] = useState(false)
   const [checkIn, setCheckIn] = useState(bookingParams.get('check_in') ?? '')
   const [checkOut, setCheckOut] = useState(bookingParams.get('check_out') ?? '')
   const [guestName, setGuestName] = useState(user?.user_metadata.full_name ?? '')
@@ -362,17 +363,30 @@ function PropertyPage() {
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState<{ text: string; kind: 'success' | 'error' } | null>(null)
   const today = bookingTodayUtc()
+  const propertyImages = property?.image_urls?.length ? property.image_urls : property?.image_url ? [property.image_url] : []
 
   useEffect(() => {
     setLoading(true)
     setProperty(null)
     setSelectedImage(0)
+    setGalleryOpen(false)
     setCheckIn(bookingParams.get('check_in') ?? '')
     setCheckOut(bookingParams.get('check_out') ?? '')
     setAdults(Math.max(1, Number(bookingParams.get('adults')) || 1))
     setChildren(Math.max(0, Number(bookingParams.get('children')) || 0))
     void getProperty(id).then(setProperty).catch(e => setNotice({ text: getErrorMessage(e), kind: 'error' })).finally(() => setLoading(false))
   }, [id, bookingParams])
+
+  useEffect(() => {
+    if (!galleryOpen) return
+    function handleGalleryKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setGalleryOpen(false)
+      if (event.key === 'ArrowLeft') setSelectedImage(current => (current - 1 + propertyImages.length) % propertyImages.length)
+      if (event.key === 'ArrowRight') setSelectedImage(current => (current + 1) % propertyImages.length)
+    }
+    window.addEventListener('keydown', handleGalleryKey)
+    return () => window.removeEventListener('keydown', handleGalleryKey)
+  }, [galleryOpen, property?.id, propertyImages.length])
 
   useEffect(() => {
     if (!property) return
@@ -447,18 +461,25 @@ function PropertyPage() {
 
   if (loading) return <div className="page-wrap"><Loading label="Opening this lovely place…" /></div>
   if (!property) return <div className="page-wrap"><Notice>{notice?.text ?? 'We couldn’t find this stay.'}</Notice><Link to="/" className="back-link"><ArrowLeft size={16} /> Back to stays</Link></div>
-  const propertyImages = property.image_urls?.length ? property.image_urls : property.image_url ? [property.image_url] : []
   const guestCapacity = property.max_guests ?? 2
   return <div className="page-wrap detail-page">
-    <Link to="/" className="back-link"><ArrowLeft size={16} /> All stays</Link>
+    <div className="detail-breadcrumbs"><Link to="/">Explore stays</Link><span>/</span><span>{property.location}</span></div>
+    <section className={`property-gallery-hero property-gallery-count-${Math.min(5, Math.max(1, propertyImages.length))}`} aria-label={`${property.title} photos`}>
+      {propertyImages.length ? <>
+        <button type="button" className="property-gallery-main" onClick={() => { setSelectedImage(0); setGalleryOpen(true) }} aria-label={`Open photo gallery, photo 1 of ${propertyImages.length}`}>
+          <img src={propertyImages[0]} alt={`${property.title} — main property photo`} />
+          <span className="gallery-photo-caption"><Sparkles size={14} /> A CLOSER LOOK</span>
+        </button>
+        {propertyImages.length > 1 && <div className="property-gallery-side">{propertyImages.slice(1, 5).map((image, index) => <button key={`${image}-${index}`} type="button" onClick={() => { setSelectedImage(index + 1); setGalleryOpen(true) }} aria-label={`Open photo gallery, photo ${index + 2} of ${propertyImages.length}`}><img src={image} alt={`${property.title} photo ${index + 2}`} /></button>)}</div>}
+        <button type="button" className="gallery-view-all" onClick={() => { setSelectedImage(0); setGalleryOpen(true) }}><Building2 size={15} /> View all {propertyImages.length} {propertyImages.length === 1 ? 'photo' : 'photos'}</button>
+      </> : <div className="property-gallery-empty"><div className="photo-placeholder photo-placeholder-large"><span>tk</span></div><span>Photos coming soon</span></div>}
+    </section>
     <div className="detail-layout">
       <section className="detail-main">
-        <div className="detail-image">{propertyImages[selectedImage] ? <img src={propertyImages[selectedImage]} alt={`${property.title} photo ${selectedImage + 1}`} /> : <div className="photo-placeholder photo-placeholder-large"><span>tk</span></div>}<span className="detail-image-label"><BrandGlyph size={16} /> YOUR NEXT LITTLE ESCAPE</span></div>
-        {propertyImages.length > 1 && <div className="property-gallery" aria-label="Property photos">{propertyImages.map((image, index) => <button key={image} type="button" className={`gallery-thumbnail ${index === selectedImage ? 'gallery-thumbnail-active' : ''}`} onClick={() => setSelectedImage(index)} aria-label={`Show property photo ${index + 1}`} aria-pressed={index === selectedImage}><img src={image} alt="" /></button>)}</div>}
+        <div className="detail-title-row"><div><span className="eyebrow"><MapPin size={13} /> {property.location}</span><h1>{property.title}</h1><p className="detail-subtitle">A considered stay, ready for your next chapter.</p></div><span className="detail-host-tag"><span className="host-avatar">t</span> Thoughtfully hosted</span></div>
         {property.video_url && <div className="property-video"><video controls preload="metadata" playsInline src={property.video_url}>Your browser does not support video playback.</video></div>}
-        <div className="detail-title-row"><div><span className="eyebrow"><MapPin size={13} /> {property.location}</span><h1>{property.title}</h1></div><span className="detail-host-tag"><span className="host-avatar">t</span> A stay with character</span></div>
         <div className="detail-divider" />
-        <div className="detail-description"><span className="detail-description-icon"><HouseIcon /></span><div><h2>A lovely place to call home</h2><p>Make yourself at home in this welcoming shortlet. Choose the dates that work for you, and let the good days begin.</p></div></div>
+        <div className="detail-description"><div><span className="eyebrow">ABOUT THIS STAY</span><h2>Room to settle in.</h2><p>Make yourself at home in this welcoming shortlet. Choose the dates that work for you, and let the good days begin.</p></div></div>
         <section className="property-capacity-summary" aria-label="Stay capacity">
           <div><BedDouble size={18} /><span><strong>{property.bedrooms ?? 1}</strong> {property.bedrooms === 1 ? 'bedroom' : 'bedrooms'}</span></div>
           <div><BedDouble size={18} /><span><strong>{property.beds ?? 1}</strong> {property.beds === 1 ? 'bed' : 'beds'}</span></div>
@@ -470,10 +491,10 @@ function PropertyPage() {
           ['Apartment amenities', property.apartment_amenities],
           ['Property amenities', property.property_amenities],
           ['Property rules', property.property_rules],
-        ] as const).filter(([, items]) => items?.length).map(([heading, items]) => <section className="property-detail-section" key={heading}><h2>{heading}</h2><ul>{items.map((item, index) => { const ItemIcon = detailItemIcon(item); return <li key={`${item}-${index}`}><ItemIcon size={14} />{item}</li> })}</ul></section>)}</div>
-        <div className="detail-perks"><div><CalendarDays size={18} /><span>Flexible dates</span></div><div><Users size={18} /><span>Made for good company</span></div><div><Heart size={18} /><span>Thoughtfully hosted</span></div></div>
+        ] as const).filter(([, items]) => items?.length).map(([heading, items]) => <section className="property-detail-section" key={heading}><h2><span>{heading === 'Apartment features' ? <Building2 size={17} /> : heading === 'Apartment amenities' ? <Sparkles size={17} /> : heading === 'Property amenities' ? <Home size={17} /> : <ClipboardList size={17} />}</span>{heading}</h2><ul>{items.map((item, index) => { const ItemIcon = detailItemIcon(item); return <li key={`${item}-${index}`}><ItemIcon size={15} />{item}</li> })}</ul></section>)}</div>
+        <div className="detail-perks"><div><CalendarDays size={18} /><span>Flexible dates</span></div><div><Users size={18} /><span>Made for good company</span></div><div><ShieldCheck size={18} /><span>Secure booking</span></div></div>
       </section>
-      <aside className="booking-card"><div className="booking-price"><strong>{formatPrice(property.price_per_night)}</strong><span> / night</span></div><p className="booking-card-note">Your stay, tailored to your group.</p>
+      <aside className="booking-card"><div className="booking-card-topline"><span className="eyebrow">MAKE THIS YOURS</span><span className="booking-live-dot">READY TO BOOK</span></div><div className="booking-price"><strong>{formatPrice(property.price_per_night)}</strong><span> / night</span></div><p className="booking-card-note">A lovely stay, at a clear nightly rate.</p>
         {notice && <Notice kind={notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
         <form className="booking-form" onSubmit={book}>
           <label className="form-field"><span>YOUR NAME</span><input required value={guestName} onChange={e => setGuestName(e.target.value)} placeholder="The name on your booking" maxLength={100} /></label>
@@ -493,6 +514,10 @@ function PropertyPage() {
         </form>
       </aside>
     </div>
+    {galleryOpen && propertyImages.length > 0 && <div className="gallery-lightbox" role="dialog" aria-modal="true" aria-label={`${property.title} photo gallery`} onClick={event => { if (event.target === event.currentTarget) setGalleryOpen(false) }}>
+      <button type="button" className="gallery-lightbox-close" onClick={() => setGalleryOpen(false)} aria-label="Close photo gallery"><X size={21} /></button>
+      <div className="gallery-lightbox-content"><div className="gallery-lightbox-heading"><span className="eyebrow"><Sparkles size={14} /> A CLOSER LOOK</span><span>{selectedImage + 1} / {propertyImages.length}</span></div><img src={propertyImages[selectedImage]} alt={`${property.title} photo ${selectedImage + 1}`} /><div className="gallery-lightbox-controls"><button type="button" onClick={() => setSelectedImage(index => (index - 1 + propertyImages.length) % propertyImages.length)} aria-label="Previous photo"><ArrowLeft size={17} /> Previous</button><span>Use ← and → keys to browse</span><button type="button" onClick={() => setSelectedImage(index => (index + 1) % propertyImages.length)} aria-label="Next photo">Next <ArrowRight size={17} /></button></div><div className="gallery-lightbox-thumbnails">{propertyImages.map((image, index) => <button key={`${image}-${index}`} className={index === selectedImage ? 'is-active' : ''} type="button" onClick={() => setSelectedImage(index)} aria-label={`Show photo ${index + 1}`} aria-current={index === selectedImage}><img src={image} alt="" /></button>)}</div></div>
+    </div>}
     {(similarLoading || similarError || similarProperties.length > 0) && <section className="similar-stays-section" aria-labelledby="similar-stays-heading">
       <div className="similar-stays-heading"><div><span className="eyebrow"><Sparkles size={14} /> MORE PLACES TO DISCOVER</span><h2 id="similar-stays-heading">Similar stays</h2><p>Not quite the right fit? Find another place that feels like you.</p></div><span className="similar-stays-count">{similarProperties.length ? `${similarProperties.length} stays picked for you` : 'CURATED FOR YOUR NEXT STAY'}</span></div>
       {similarLoading ? <Loading label="Finding stays you might love…" /> : similarError ? <Notice>{similarError}</Notice> : <div className="similar-stays-grid">{similarProperties.map((similarProperty, index) => <div className="similar-stay-item" key={similarProperty.id}><span className="similar-stay-index">{String(index + 1).padStart(2, '0')}</span><PropertyCard property={similarProperty} recommendation /></div>)}</div>}
