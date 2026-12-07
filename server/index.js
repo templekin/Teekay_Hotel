@@ -7,6 +7,7 @@ import express from 'express'
 import { createClient } from '@supabase/supabase-js'
 import {
   isUuid,
+  validateBookingAvailabilityQuery,
   validateBookingDatePatch,
   validateBookingDecision,
   validateBookingInput,
@@ -178,6 +179,18 @@ app.get('/api/properties/:id', requireSupabase, authenticateOptional, validateId
   if (error) return apiError(res, error)
   if (!data) return res.status(404).json({ error: 'This property could not be found.' })
   return res.json(data)
+})
+
+app.get('/api/properties/:id/availability', requireSupabase, authenticateOptional, validateId, async (req, res) => {
+  const result = validateBookingAvailabilityQuery(req.query, todayUtc())
+  if (result.error) return res.status(400).json({ error: result.error })
+  const { data, error } = await req.db.rpc('check_property_availability', {
+    target_property: req.params.id,
+    target_check_in: result.value.check_in,
+    target_check_out: result.value.check_out,
+  })
+  if (error) return apiError(res, error)
+  return res.json({ available: data === true })
 })
 
 app.patch('/api/properties/:id', requireSupabase, authenticate, requireRole('host'), validateId, async (req, res) => {

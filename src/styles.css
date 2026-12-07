@@ -420,6 +420,11 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .form-field input::placeholder { color: #b1b2aa; }
 .date-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .date-fields .form-field input { padding: 0 6px; font-size: 10.69px; }
+.availability-message { display: flex; justify-content: space-between; gap: 8px; margin: -5px 0 0; color: #777e72; font-size: 10px; line-height: 1.5; }
+.availability-available { color: #52694a; }
+.availability-unavailable, .availability-error { color: #a34f3e; }
+.availability-checking { color: #7e806f; }
+.availability-message button { flex: 0 0 auto; padding: 0; border: 0; color: #52694a; background: transparent; cursor: pointer; font: inherit; font-weight: 700; text-decoration: underline; }
 .total-row { display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid #eeece7; color: #73766c; font-size: 11.88px; }
 .total-row strong { color: #33392e; font-size: 13.07px; }
 .no-charge-note { display: flex; align-items: center; justify-content: center; gap: 5px; margin: -4px 0 0; color: #96988f; font-size: 9.5px; }

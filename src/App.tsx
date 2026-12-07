@@ -5,7 +5,7 @@ import { Layout } from './components/Layout'
 import { BrandGlyph } from './components/BrandGlyph'
 import { BrandLockup } from './components/BrandLockup'
 import { useAuth } from './lib/auth'
-import { cancelBooking, createBooking, decideBooking, getBookings, getProperty, hostProperties, listProperties, removeProperty, saveProperty, updateBookingDates, uploadPropertyImage, uploadPropertyVideo } from './lib/data'
+import { cancelBooking, checkPropertyAvailability, createBooking, decideBooking, getBookings, getProperty, hostProperties, listProperties, removeProperty, saveProperty, updateBookingDates, uploadPropertyImage, uploadPropertyVideo } from './lib/data'
 import { formatPrice, getErrorMessage, type Booking, type Property, type UserRole } from './lib/types'
 import { bookingTodayUtc, calculateTotal, formatBookingDate, nightsBetween, validateBookingDates, validatePropertyImage, validatePropertyVideo } from './lib/bookingRules'
 import { supabase } from './lib/supabase'
@@ -382,7 +382,11 @@ function PropertyPage() {
   const [infants, setInfants] = useState(0)
   const [pets, setPets] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [availability, setAvailability] = useState<'idle' | 'checking' | 'available' | 'unavailable' | 'error'>('idle')
+  const [availabilityError, setAvailabilityError] = useState('')
+  const [availabilityRetry, setAvailabilityRetry] = useState(0)
   const [bookingReviewOpen, setBookingReviewOpen] = useState(false)
+  const [bookingReviewError, setBookingReviewError] = useState('')
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState<{ text: string; kind: 'success' | 'error' } | null>(null)
   const today = bookingTodayUtc()
@@ -399,6 +403,31 @@ function PropertyPage() {
     setChildren(Math.max(0, Number(bookingParams.get('children')) || 0))
     void getProperty(id).then(setProperty).catch(e => setNotice({ text: getErrorMessage(e), kind: 'error' })).finally(() => setLoading(false))
   }, [id, bookingParams])
+
+  useEffect(() => {
+    let active = true
+    if (!property || !checkIn || !checkOut || validateBookingDates(checkIn, checkOut, today)) {
+      setAvailability('idle')
+      setAvailabilityError('')
+      return () => { active = false }
+    }
+
+    setAvailability('checking')
+    setAvailabilityError('')
+    const timer = window.setTimeout(() => {
+      void checkPropertyAvailability(property.id, checkIn, checkOut)
+        .then(result => { if (active) setAvailability(result.available ? 'available' : 'unavailable') })
+        .catch(error => {
+          if (!active) return
+          setAvailability('error')
+          setAvailabilityError(getErrorMessage(error))
+        })
+    }, 250)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [availabilityRetry, checkIn, checkOut, property?.id, today])
 
   useEffect(() => {
     if (!galleryOpen) return
@@ -482,6 +511,7 @@ function PropertyPage() {
   async function book(event: FormEvent) {
     event.preventDefault()
     setNotice(null)
+    setBookingReviewError('')
     if (!user) {
       setNotice({ text: 'Sign in with a guest account to book this stay. We’ll return you here with your selected dates and guest counts.', kind: 'error' })
       return
@@ -490,6 +520,10 @@ function PropertyPage() {
     if (!guestName.trim()) { setNotice({ text: 'Enter the name for your booking.', kind: 'error' }); return }
     if (!checkIn || !checkOut) { setNotice({ text: 'Choose both your check-in and check-out dates to continue.', kind: 'error' }); return }
     if (dateError) { setNotice({ text: dateError, kind: 'error' }); return }
+    if (availability !== 'available') {
+      setNotice({ text: availability === 'unavailable' ? 'Those dates are already booked. Please choose another stay.' : 'We’re still checking these dates. Please wait a moment and try again.', kind: 'error' })
+      return
+    }
     if (!property) { setNotice({ text: 'This stay is no longer available. Refresh the page and try again.', kind: 'error' }); return }
     if (adults + children > guestCapacity) {
       setNotice({ text: `This stay allows up to ${guestCapacity} guests. Infants under 2 are not included in the occupancy limit.`, kind: 'error' })
@@ -514,7 +548,11 @@ function PropertyPage() {
       })
       setBookingReviewOpen(false)
       setNotice({ text: 'Your booking request has been sent to the property owner. It will be confirmed only after they accept it.', kind: 'success' })
-    } catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
+    } catch (e) {
+      const message = getErrorMessage(e)
+      if (message.includes('already booked')) setAvailability('unavailable')
+      setBookingReviewError(message)
+    }
     finally { setBusy(false) }
   }
 
@@ -593,9 +631,10 @@ function PropertyPage() {
             <p className="guest-capacity-note"><Building2 size={13} /> Maximum {guestCapacity} guests, excluding infants under 2</p>
           </section>
           <div className="date-fields"><label className="form-field"><span>CHECK IN</span><input aria-label="Check-in date" type="date" min={today} value={checkIn} onChange={e => { setCheckIn(e.target.value); if (checkOut && checkOut <= e.target.value) setCheckOut('') }} /></label><label className="form-field"><span>CHECK OUT</span><input aria-label="Check-out date" type="date" min={checkIn || today} value={checkOut} onChange={e => setCheckOut(e.target.value)} /></label></div>
+          {checkIn && checkOut && !dateError && availability !== 'idle' && <div className={`availability-message availability-${availability}`} role="status"><span>{availability === 'checking' ? 'Checking these dates…' : availability === 'available' ? 'No confirmed booking overlaps these dates. The owner must still confirm your request.' : availability === 'unavailable' ? 'These dates are already booked. Choose different dates.' : availabilityError || 'Availability could not be checked. Please try again.'}</span>{availability === 'error' && <button type="button" onClick={() => setAvailabilityRetry(value => value + 1)}>Check again</button>}</div>}
           {nights > 0 && !dateError && <div className="total-row" aria-live="polite"><span>{nights} {nights === 1 ? 'night' : 'nights'} · {formatPrice(property.price_per_night)} per night</span><strong>{formatPrice(calculateTotal(property.price_per_night, nights))}</strong></div>}
           {dateError && <p className="date-validation-hint" role="status">{dateError}</p>}
-          <button className="button button-dark button-full" disabled={busy}>{user ? 'Review your booking' : 'Continue to book'} <ArrowRight size={17} /></button>
+          <button className="button button-dark button-full" disabled={busy || (Boolean(checkIn && checkOut) && !dateError && availability !== 'available')}>{user ? 'Review your booking' : 'Continue to book'} <ArrowRight size={17} /></button>
           {!user && <p className="booking-signin-prompt">You’ll be asked to sign in as a guest before placing your booking.</p>}
           <p className="no-charge-note"><ShieldCheck size={13} /> Review dates and total before sending your request</p>
         </form>
@@ -605,6 +644,7 @@ function PropertyPage() {
       <section className="booking-review-dialog" role="dialog" aria-modal="true" aria-labelledby="booking-review-title">
         <div className="booking-review-heading"><span className="eyebrow"><CalendarDays size={14} /> FINAL REVIEW</span><button type="button" className="booking-review-close" onClick={() => setBookingReviewOpen(false)} disabled={busy} aria-label="Close booking review"><X size={18} /></button></div>
         <h2 id="booking-review-title">Review your stay</h2>
+        {bookingReviewError && <Notice>{bookingReviewError}</Notice>}
         <p className="booking-review-property">{property.title}<span><MapPin size={13} /> {property.location}</span></p>
         <div className="booking-review-summary"><div><span>CHECK IN</span><strong>{formatBookingDate(checkIn)}</strong></div><div><span>CHECK OUT</span><strong>{formatBookingDate(checkOut)}</strong></div><div><span>GUESTS</span><strong>{adults} {adults === 1 ? 'adult' : 'adults'}{children > 0 ? ` · ${children} ${children === 1 ? 'child' : 'children'}` : ''}</strong></div></div>
         <div className="booking-review-total"><span>{nights} {nights === 1 ? 'night' : 'nights'} × {formatPrice(property.price_per_night)}</span><strong>{formatPrice(calculateTotal(property.price_per_night, nights))}</strong></div>

@@ -30,6 +30,11 @@ export async function getProperty(id: string) {
   return apiRequest<Property>(`/properties/${encodeURIComponent(id)}`)
 }
 
+export async function checkPropertyAvailability(id: string, checkIn: string, checkOut: string) {
+  const params = new URLSearchParams({ check_in: checkIn, check_out: checkOut })
+  return apiRequest<{ available: boolean }>(`/properties/${encodeURIComponent(id)}/availability?${params}`)
+}
+
 export async function hostProperties() {
   return apiRequest<Property[]>('/properties?mine=true')
 }

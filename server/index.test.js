@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
   getUser: vi.fn(),
   from: vi.fn(),
+  rpc: vi.fn(),
   queryResult: { data: null, error: null },
   calls: [],
 }))
@@ -61,6 +62,7 @@ beforeAll(async () => {
   mocks.createClient.mockImplementation(() => ({
     auth: { getUser: mocks.getUser },
     from: mocks.from,
+    rpc: mocks.rpc,
   }))
 
   const { app } = await import('./index.js')
@@ -81,6 +83,7 @@ beforeEach(() => {
   mocks.queryResult = { data: null, error: null }
   mocks.getUser.mockClear()
   mocks.from.mockClear()
+  mocks.rpc.mockReset()
 })
 
 afterEach(() => {
@@ -138,6 +141,32 @@ describe('REST API authentication and roles', () => {
     expect(await request(`/api/properties/${propertyId}`, { ...headers, method: 'PATCH', body: { title: 'Changed' } })).toMatchObject({ status: 403 })
     expect(await request(`/api/properties/${propertyId}`, { ...headers, method: 'DELETE' })).toMatchObject({ status: 403 })
     expect(mocks.from).not.toHaveBeenCalled()
+  })
+
+  it('checks listed-property availability using validated dates', async () => {
+    mocks.rpc.mockResolvedValue({ data: true, error: null })
+    expect(await request(`/api/properties/${propertyId}/availability?check_in=2099-06-10&check_out=2099-06-12`)).toEqual({
+      status: 200,
+      body: { available: true },
+    })
+    expect(mocks.rpc).toHaveBeenCalledWith('check_property_availability', {
+      target_property: propertyId,
+      target_check_in: '2099-06-10',
+      target_check_out: '2099-06-12',
+    })
+
+    mocks.rpc.mockResolvedValue({ data: false, error: null })
+    expect(await request(`/api/properties/${propertyId}/availability?check_in=2099-06-10&check_out=2099-06-12`)).toMatchObject({
+      status: 200,
+      body: { available: false },
+    })
+  })
+
+  it('rejects invalid availability date ranges before calling the database', async () => {
+    expect(await request(`/api/properties/${propertyId}/availability?check_in=2099-06-12&check_out=2099-06-10`)).toMatchObject({
+      status: 400,
+    })
+    expect(mocks.rpc).not.toHaveBeenCalled()
   })
 
   it('blocks hosts from creating or changing guest bookings', async () => {

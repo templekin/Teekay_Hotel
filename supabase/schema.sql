@@ -81,6 +81,40 @@ create index if not exists properties_browse_idx on public.properties(is_listed,
 create index if not exists bookings_guest_id_idx on public.bookings(guest_id);
 create index if not exists bookings_property_id_idx on public.bookings(property_id);
 
+drop function if exists public.check_property_availability(uuid, date, date, uuid);
+drop function if exists public.check_property_availability(uuid, date, date);
+create or replace function public.check_property_availability(
+  target_property uuid,
+  target_check_in date,
+  target_check_out date
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.properties p
+    where p.id = target_property
+      and p.is_listed = true
+      and target_check_in >= current_date
+      and target_check_out > target_check_in
+      and not exists (
+        select 1
+        from public.bookings b
+        where b.property_id = target_property
+          and b.status = 'Confirmed'
+          and daterange(b.check_in, b.check_out, '[)')
+            && daterange(target_check_in, target_check_out, '[)')
+      )
+  );
+$$;
+
+revoke all on function public.check_property_availability(uuid, date, date) from public;
+grant execute on function public.check_property_availability(uuid, date, date) to anon, authenticated;
+
 create or replace function public.validate_property_media()
 returns trigger
 language plpgsql
@@ -264,6 +298,8 @@ declare
   nightly_rate numeric(12, 2);
   property_guest_limit integer;
   host_decision boolean := false;
+  check_availability boolean := false;
+  ignored_booking_id uuid;
 begin
   if tg_op = 'INSERT' then
     if auth.uid() is null or new.guest_id <> auth.uid()
@@ -323,6 +359,7 @@ begin
         raise exception 'Hosts can only decide pending requests for their own properties.';
       end if;
       host_decision := true;
+      check_availability := new.status = 'Confirmed';
       if char_length(btrim(new.host_message)) > 500 then
         raise exception 'Owner messages must be 500 characters or fewer.';
       end if;
@@ -354,6 +391,8 @@ begin
       if new.status not in (old.status, 'Cancelled') then
         raise exception 'Guests cannot confirm or decline their own requests.';
       end if;
+      check_availability := new.check_in is distinct from old.check_in
+        or new.check_out is distinct from old.check_out;
       if new.status = 'Cancelled'
         and (new.check_in <> old.check_in or new.check_out <> old.check_out) then
         raise exception 'Cancel the booking separately from changing its dates.';
@@ -371,6 +410,27 @@ begin
   if new.check_in < current_date or new.check_out <= new.check_in then
     raise exception 'Check-in cannot be in the past and check-out must follow check-in.'
       using errcode = '23514', constraint = 'bookings_dates_valid';
+  end if;
+  if tg_op = 'INSERT' then
+    check_availability := true;
+  end if;
+  if check_availability then
+    if tg_op = 'UPDATE' then
+      ignored_booking_id := old.id;
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended(new.property_id::text, 0));
+    if exists (
+      select 1
+      from public.bookings b
+      where b.property_id = new.property_id
+        and b.status = 'Confirmed'
+        and (ignored_booking_id is null or b.id <> ignored_booking_id)
+        and daterange(b.check_in, b.check_out, '[)')
+          && daterange(new.check_in, new.check_out, '[)')
+    ) then
+      raise exception 'Those dates are already booked or unavailable. Please choose another stay.'
+        using errcode = '23P01', constraint = 'bookings_no_date_overlap';
+    end if;
   end if;
   if char_length(btrim(new.guest_name)) not between 1 and 100 then
     raise exception 'Guest name is required and must be 100 characters or fewer.';

@@ -178,6 +178,16 @@ export function validateBookingDatePatch(input, today) {
   return { value: { check_in: input.check_in, check_out: input.check_out } }
 }
 
+export function validateBookingAvailabilityQuery(input, today) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Include booking dates to check availability.' }
+  if (typeof input.check_in !== 'string' || typeof input.check_out !== 'string') {
+    return { error: 'Check-in and check-out dates are both required.' }
+  }
+  const dateError = validateBookingDates(input.check_in, input.check_out, today)
+  if (dateError) return { error: dateError }
+  return { value: { check_in: input.check_in, check_out: input.check_out } }
+}
+
 export function validateBookingDecision(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Send a booking decision as a JSON object.' }
   const unsupported = Object.keys(input).find(key => !['status', 'host_message'].includes(key))
