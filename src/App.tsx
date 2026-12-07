@@ -249,10 +249,10 @@ function CatalogPage() {
   )
 }
 
-function PropertyCard({ property }: { property: Property }) {
-  return <Link to={`/properties/${property.id}`} className="property-card">
+function PropertyCard({ property, recommendation = false }: { property: Property; recommendation?: boolean }) {
+  return <Link to={`/properties/${property.id}`} className={`property-card${recommendation ? ' property-card-recommendation' : ''}`}>
     <div className="property-photo">{property.image_url ? <img src={property.image_url} alt={property.title} /> : <div className="photo-placeholder"><span>tk</span></div>}<span className="photo-badge">A LITTLE GETAWAY</span><span className="photo-arrow"><ArrowUpRight size={17} /></span></div>
-    <div className="property-card-info"><div><h3>{property.title}</h3><span><MapPin size={13} /> {property.location}</span></div><p className="card-price"><strong>{formatPrice(property.price_per_night)}</strong><span> / night</span></p></div>
+    <div className="property-card-info"><div><h3>{property.title}</h3><span><MapPin size={13} /> {property.location}</span></div>{recommendation ? <div className="recommendation-card-meta"><span><BedDouble size={13} /> {property.bedrooms ?? 1} {(property.bedrooms ?? 1) === 1 ? 'bedroom' : 'bedrooms'}</span><span><Users size={13} /> Up to {property.max_guests ?? 2}</span></div> : null}<p className="card-price"><strong>{formatPrice(property.price_per_night)}</strong><span> / night</span></p></div>
   </Link>
 }
 
@@ -261,6 +261,9 @@ function PropertyPage() {
   const { user, role } = useAuth()
   const navigate = useNavigate()
   const [property, setProperty] = useState<Property | null>(null)
+  const [similarProperties, setSimilarProperties] = useState<Property[]>([])
+  const [similarLoading, setSimilarLoading] = useState(false)
+  const [similarError, setSimilarError] = useState('')
   const [selectedImage, setSelectedImage] = useState(0)
   const [checkIn, setCheckIn] = useState('')
   const [checkOut, setCheckOut] = useState('')
@@ -276,9 +279,45 @@ function PropertyPage() {
 
   useEffect(() => {
     setLoading(true)
+    setProperty(null)
     setSelectedImage(0)
     void getProperty(id).then(setProperty).catch(e => setNotice({ text: getErrorMessage(e), kind: 'error' })).finally(() => setLoading(false))
   }, [id])
+
+  useEffect(() => {
+    if (!property) return
+    let active = true
+    setSimilarLoading(true)
+    setSimilarError('')
+    void listProperties('', null).then(properties => {
+      if (!active) return
+      const currentLocation = property.location.trim().toLocaleLowerCase()
+      const normalizedLocation = (location: string) => location.trim().toLocaleLowerCase()
+      const locationMatches = (location: string) => {
+        const candidateLocation = normalizedLocation(location)
+        return candidateLocation === currentLocation ||
+          candidateLocation.includes(currentLocation) ||
+          currentLocation.includes(candidateLocation)
+      }
+      const ranked = properties
+        .filter(candidate => candidate.id !== property.id)
+        .sort((left, right) => {
+          const score = (candidate: Property) => {
+            const locationScore = locationMatches(candidate.location) ? 0 : 1.5
+            const priceScore = Math.abs(candidate.price_per_night - property.price_per_night) / property.price_per_night
+            const capacityScore = Math.abs((candidate.max_guests ?? 2) - (property.max_guests ?? 2)) * 0.04
+            return locationScore + priceScore + capacityScore
+          }
+          return score(left) - score(right)
+        })
+      setSimilarProperties(ranked.slice(0, 6))
+    }).catch(error => {
+      if (active) setSimilarError(getErrorMessage(error))
+    }).finally(() => {
+      if (active) setSimilarLoading(false)
+    })
+    return () => { active = false }
+  }, [property?.id])
 
   const nights = useMemo(() => {
     if (!checkIn || !checkOut) return 0
@@ -364,6 +403,10 @@ function PropertyPage() {
         </form>
       </aside>
     </div>
+    {(similarLoading || similarError || similarProperties.length > 0) && <section className="similar-stays-section" aria-labelledby="similar-stays-heading">
+      <div className="similar-stays-heading"><div><span className="eyebrow"><Sparkles size={14} /> MORE PLACES TO DISCOVER</span><h2 id="similar-stays-heading">Similar stays</h2><p>Not quite the right fit? Find another place that feels like you.</p></div><span className="similar-stays-count">{similarProperties.length ? `${similarProperties.length} stays picked for you` : 'CURATED FOR YOUR NEXT STAY'}</span></div>
+      {similarLoading ? <Loading label="Finding stays you might love…" /> : similarError ? <Notice>{similarError}</Notice> : <div className="similar-stays-grid">{similarProperties.map((similarProperty, index) => <div className="similar-stay-item" key={similarProperty.id}><span className="similar-stay-index">{String(index + 1).padStart(2, '0')}</span><PropertyCard property={similarProperty} recommendation /></div>)}</div>}
+    </section>}
   </div>
 }
 
