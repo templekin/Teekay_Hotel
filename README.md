@@ -7,7 +7,7 @@ A shortlet marketplace built with React, TypeScript, Vite, and Supabase. Guests 
 1. Install Node.js 20 or newer.
 2. Create a Supabase project.
 3. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` using the project's public URL and anon/publishable key.
-4. In the Supabase SQL Editor, run `supabase/schema.sql`. If upgrading an existing project, run the updated schema again to add the property media and details columns and video bucket.
+4. In the Supabase SQL Editor, run `supabase/schema.sql`. If upgrading an existing project, run the updated schema again to add the property media/details columns, booking guest counts, and video bucket.
 5. In **Authentication → URL Configuration**, set the local URL to `http://localhost:5173` (and add your deployed URL when deploying). Configure email confirmation to match your needs.
 6. Run `npm install`, then `npm run dev`. The web app opens at `http://localhost:5173`; its `/api` requests are forwarded to the local Express API on port `3001`.
 
@@ -20,7 +20,7 @@ For a production-style local run, use `npm run build` followed by `npm start`. T
 | Screen | What you can do |
 | --- | --- |
 | Explore stays (`/`) | Browse listed properties, search location, filter maximum nightly price. |
-| Stay details (`/properties/:id`) | Review a property, choose guest name and dates, see the live night count and total, and book. |
+| Stay details (`/properties/:id`) | Review a property, choose guest name, dates, adults, children, infants, and pets; see the live night count and total; and book within the property's guest limit. |
 | Host dashboard (`/host`) | Create, edit, list/unlist, and delete your own unlisted properties. |
 | Property editor (`/host/properties/new`, `/host/properties/:id/edit`) | Set bedroom, bed, bathroom, and guest counts; add apartment features, apartment amenities, property amenities, and property rules; upload up to 50 JPG/PNG images and optionally add an MP4/WebM video. |
 | Account and bookings (`/account`) | Sign up or sign in as a host/guest; guests manage their bookings, and hosts view reservations. |
@@ -46,7 +46,7 @@ The Express API verifies each Supabase access token with Supabase Auth, checks t
 | `PATCH /api/properties/:id` | Owning host | Update supported listing fields; unknown fields and other hosts' rows are rejected. |
 | `DELETE /api/properties/:id` | Owning host | Delete only an unlisted property. |
 | `GET /api/bookings` | Guest / host | Read only the signed-in guest's bookings or the host's property bookings, according to role. |
-| `POST /api/bookings` | Guest | Create a booking for the signed-in guest; dates and guest name are validated. |
+| `POST /api/bookings` | Guest | Create a booking for the signed-in guest with adults, children, infants, and pet counts; dates and the property's maximum guest capacity are validated. |
 | `PATCH /api/bookings/:id` | Owning guest | Change check-in/check-out only; server date checks and the database clash constraint run again. |
 | `DELETE /api/bookings/:id` | Owning guest | Cancel an active booking (retained with `status = Cancelled`, freeing the dates). |
 
@@ -69,6 +69,7 @@ Protected endpoints require `Authorization: Bearer <supabase-access-token>`. The
 - [ ] Add apartment features, apartment amenities, property amenities, and property rules; confirm each list appears on the public property page.
 - [ ] Sign up as a guest, search by location and maximum price, and open a listed property.
 - [ ] Book an available date range and check that the displayed total equals nightly price × nights (prices display in Nigerian naira).
+- [ ] Select adults, children, infants, and pets when booking; confirm adults and children cannot exceed the property's guest limit and the guest booking summary shows the selected group.
 - [ ] Attempt an overlapping booking for the same property; the database must refuse it.
 - [ ] Change the guest booking dates to a free range; confirm the total is recalculated.
 - [ ] Cancel the booking; confirm its status becomes `Cancelled` and its former dates can be booked again.

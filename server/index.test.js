@@ -257,7 +257,32 @@ describe('booking CRUD endpoints', () => {
     expect(mocks.calls.find(call => call.method === 'insert')).toEqual({
       table: 'bookings',
       method: 'insert',
-      values: [{ ...validBooking, guest_id: users['guest-token'].id }],
+      values: [{ ...validBooking, adults: 1, children: 0, infants: 0, pets: 0, guest_id: users['guest-token'].id }],
+    })
+  })
+
+  it('creates a booking with the selected guest and pet counts', async () => {
+    const guests = { adults: 2, children: 1, infants: 1, pets: 1 }
+    expect(await request('/api/bookings', { method: 'POST', token: 'guest-token', body: { ...validBooking, ...guests } })).toMatchObject({ status: 201 })
+    expect(mocks.calls.find(call => call.method === 'insert')).toEqual({
+      table: 'bookings',
+      method: 'insert',
+      values: [{ ...validBooking, ...guests, guest_id: users['guest-token'].id }],
+    })
+  })
+
+  it('returns a clear error when the database rejects a group over capacity', async () => {
+    mocks.queryResult = {
+      data: null,
+      error: { code: '23514', constraint: 'bookings_guest_capacity_valid', message: 'guest limit exceeded' },
+    }
+    expect(await request('/api/bookings', {
+      method: 'POST',
+      token: 'guest-token',
+      body: { ...validBooking, adults: 2, children: 2 },
+    })).toMatchObject({
+      status: 400,
+      body: { error: expect.stringMatching(/larger than this property/) },
     })
   })
 

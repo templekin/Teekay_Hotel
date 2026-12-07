@@ -17,7 +17,8 @@ const PROPERTY_CAPACITY_DEFAULTS = {
 }
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const PROPERTY_FIELDS = new Set(['title', 'location', 'price_per_night', 'image_url', 'image_urls', 'video_url', 'is_listed', ...PROPERTY_DETAIL_FIELDS, ...Object.keys(PROPERTY_CAPACITY_DEFAULTS)])
-const BOOKING_CREATE_FIELDS = new Set(['property_id', 'guest_name', 'check_in', 'check_out'])
+const BOOKING_GUEST_FIELDS = ['adults', 'children', 'infants', 'pets']
+const BOOKING_CREATE_FIELDS = new Set(['property_id', 'guest_name', 'check_in', 'check_out', ...BOOKING_GUEST_FIELDS])
 const BOOKING_DATE_FIELDS = new Set(['check_in', 'check_out'])
 
 export function isUuid(value) {
@@ -133,7 +134,7 @@ export function validateBookingInput(input, today) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Send booking details as a JSON object.' }
   const unsupported = Object.keys(input).find(key => !BOOKING_CREATE_FIELDS.has(key))
   if (unsupported) return { error: `Unsupported booking field: ${unsupported}.` }
-  for (const field of BOOKING_CREATE_FIELDS) {
+  for (const field of ['property_id', 'guest_name', 'check_in', 'check_out']) {
     if (!(field in input)) return { error: `${field.replaceAll('_', ' ')} is required.` }
   }
   if (!isUuid(input.property_id)) return { error: 'Choose a valid property to book.' }
@@ -142,12 +143,26 @@ export function validateBookingInput(input, today) {
   }
   const dateError = validateBookingDates(input.check_in, input.check_out, today)
   if (dateError) return { error: dateError }
+  const guests = {
+    adults: input.adults ?? 1,
+    children: input.children ?? 0,
+    infants: input.infants ?? 0,
+    pets: input.pets ?? 0,
+  }
+  for (const [field, count] of Object.entries(guests)) {
+    const min = field === 'adults' ? 1 : 0
+    const max = field === 'adults' || field === 'children' ? 100 : 5
+    if (!Number.isInteger(count) || count < min || count > max) {
+      return { error: `${field} must be a whole number between ${min} and ${max}.` }
+    }
+  }
   return {
     value: {
       property_id: input.property_id,
       guest_name: input.guest_name.trim(),
       check_in: input.check_in,
       check_out: input.check_out,
+      ...guests,
     },
   }
 }

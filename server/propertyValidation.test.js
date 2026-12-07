@@ -106,12 +106,23 @@ describe('booking API input', () => {
 
   it('validates new booking dates, fields, and guest name', () => {
     expect(validateBookingInput(booking, '2028-04-01')).toEqual({
-      value: { ...booking, guest_name: 'Ada Guest' },
+      value: { ...booking, guest_name: 'Ada Guest', adults: 1, children: 0, infants: 0, pets: 0 },
     })
     expect(validateBookingInput({ ...booking, check_in: '2028-04-09' }, '2028-04-01').error).toMatch(/after/)
     expect(validateBookingInput({ ...booking, check_in: '2028-03-31' }, '2028-04-01').error).toMatch(/past/)
     expect(validateBookingInput({ ...booking, check_in: '2028-02-30' }, '2028-02-01').error).toMatch(/valid/)
     expect(validateBookingInput({ ...booking, guest_id: hostId }, '2028-04-01').error).toMatch(/Unsupported/)
+  })
+
+  it('accepts guest counts and rejects invalid adult, child, infant, or pet counts', () => {
+    expect(validateBookingInput({ ...booking, adults: 2, children: 3, infants: 1, pets: 2 }, '2028-04-01').value)
+      .toMatchObject({ adults: 2, children: 3, infants: 1, pets: 2 })
+    expect(validateBookingInput({ ...booking, adults: 2, children: 3 }, '2028-04-01').value)
+      .toMatchObject({ adults: 2, children: 3, infants: 0, pets: 0 })
+    expect(validateBookingInput({ ...booking, adults: 0 }, '2028-04-01').error).toMatch(/adults/)
+    expect(validateBookingInput({ ...booking, children: -1 }, '2028-04-01').error).toMatch(/children/)
+    expect(validateBookingInput({ ...booking, infants: 6 }, '2028-04-01').error).toMatch(/infants/)
+    expect(validateBookingInput({ ...booking, pets: 1.5 }, '2028-04-01').error).toMatch(/pets/)
   })
 
   it('accepts date-only changes and refuses any attempt to change other booking data', () => {

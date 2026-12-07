@@ -12,7 +12,7 @@ describe('Supabase schema contract', () => {
     for (const column of ['id uuid', 'host_id uuid', 'title text', 'location text', 'price_per_night numeric', 'image_url text', 'image_urls text[]', 'video_url text', 'apartment_features text[]', 'apartment_amenities text[]', 'property_amenities text[]', 'property_rules text[]', 'bedrooms integer', 'beds integer', 'bathrooms integer', 'max_guests integer', 'is_listed boolean', 'created_at timestamptz']) {
       expect(schema).toContain(column)
     }
-    for (const column of ['id uuid', 'property_id uuid', 'guest_id uuid', 'guest_name text', 'check_in date', 'check_out date', 'total_price numeric', "status text not null default 'Active'", 'created_at timestamptz']) {
+    for (const column of ['id uuid', 'property_id uuid', 'guest_id uuid', 'guest_name text', 'adults integer', 'children integer', 'infants integer', 'pets integer', 'check_in date', 'check_out date', 'total_price numeric', "status text not null default 'Active'", 'created_at timestamptz']) {
       expect(schema).toContain(column)
     }
   })
@@ -25,6 +25,10 @@ describe('Supabase schema contract', () => {
     expect(schema).toContain("exclude using gist")
     expect(schema).toContain("daterange(check_in, check_out, '[)') with &&")
     expect(schema).toContain("where (status = 'Active')")
+    expect(schema).toContain("constraint = 'bookings_guest_capacity_valid'")
+    expect(schema).toContain('new.adults + new.children > property_guest_limit')
+    expect(schema).toContain('alter table public.bookings add column if not exists adults integer not null default 1')
+    expect(schema).toContain('alter table public.bookings add column if not exists infants integer not null default 0')
   })
 
   it('restricts images to stored JPG/PNG objects and limits the bucket to 2 MB', () => {

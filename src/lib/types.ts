@@ -27,6 +27,10 @@ export interface Booking {
   property_id: string
   guest_id: string
   guest_name: string
+  adults: number
+  children: number
+  infants: number
+  pets: number
   check_in: string
   check_out: string
   total_price: number
@@ -74,6 +78,8 @@ export function getErrorMessage(error: unknown): string {
 
   if (details.includes('bookings_no_date_overlap')) return 'Those dates are already booked. Please choose another stay.'
   if (details.includes('bookings_dates_valid')) return 'Check-out must be after check-in, and check-in cannot be in the past.'
+  if (details.includes('bookings_guest_capacity_valid')) return 'The selected group is larger than this property’s guest limit.'
+  if (details.includes('bookings_guest_counts_valid')) return 'Enter valid guest and pet counts.'
   if (details.includes('properties_price_positive')) return 'Please enter a nightly price greater than zero.'
   if (details.includes('properties_title_valid')) return 'Property title is required and must be 120 characters or fewer.'
   if (details.includes('properties_location_valid')) return 'Property location is required and must be 160 characters or fewer.'

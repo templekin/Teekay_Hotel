@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { AirVent, ArrowLeft, ArrowRight, ArrowUpRight, Baby, Bath, BedDouble, Building2, CalendarDays, Car, Check, ChevronDown, Cigarette, ClipboardList, Clock3, Coffee, CookingPot, Dumbbell, DoorOpen, Heart, Home, MapPin, Microwave, Minus, PawPrint, Pencil, Plus, Refrigerator, Search, ShieldCheck, SlidersHorizontal, Sparkles, Sun, TreePine, Tv, Upload, Users, WashingMachine, Waves, Wifi, type LucideIcon, X } from 'lucide-react'
+import { AirVent, ArrowLeft, ArrowRight, ArrowUpRight, Baby, Bath, BedDouble, Building2, CalendarDays, Car, Check, ChevronDown, Cigarette, ClipboardList, Clock3, Coffee, CookingPot, Dumbbell, DoorOpen, Heart, Home, MapPin, Microwave, Minus, PawPrint, Pencil, Plus, Refrigerator, Search, ShieldCheck, SlidersHorizontal, Sparkles, Sun, TreePine, Tv, Upload, UserRound, Users, WashingMachine, Waves, Wifi, type LucideIcon, X } from 'lucide-react'
 import { Layout } from './components/Layout'
 import { BrandGlyph } from './components/BrandGlyph'
 import { BrandLockup } from './components/BrandLockup'
@@ -133,6 +133,33 @@ function CapacityCounter({
   </div>
 }
 
+function BookingGuestCounter({
+  label,
+  description,
+  icon: Icon,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string
+  description: string
+  icon: LucideIcon
+  value: number
+  min: number
+  max: number
+  onChange: (value: number) => void
+}) {
+  return <div className="guest-counter">
+    <span className="guest-counter-label"><Icon size={18} /><span><strong>{label}</strong><small>{description}</small></span></span>
+    <div className="guest-counter-controls">
+      <button type="button" aria-label={`Remove one ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}><Minus size={14} /></button>
+      <output aria-live="polite" aria-label={`${label}: ${value}`}>{value}</output>
+      <button type="button" aria-label={`Add one ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}><Plus size={14} /></button>
+    </div>
+  </div>
+}
+
 function Loading({ label = 'Just a moment…' }: { label?: string }) {
   return <div className="loading-state"><span className="spinner" /><span>{label}</span></div>
 }
@@ -238,6 +265,10 @@ function PropertyPage() {
   const [checkIn, setCheckIn] = useState('')
   const [checkOut, setCheckOut] = useState('')
   const [guestName, setGuestName] = useState(user?.user_metadata.full_name ?? '')
+  const [adults, setAdults] = useState(1)
+  const [children, setChildren] = useState(0)
+  const [infants, setInfants] = useState(0)
+  const [pets, setPets] = useState(0)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState<{ text: string; kind: 'success' | 'error' } | null>(null)
@@ -263,10 +294,23 @@ function PropertyPage() {
       setNotice({ text: dateError ?? 'Enter the name for your booking.', kind: 'error' })
       return
     }
+    if (adults + children > guestCapacity) {
+      setNotice({ text: `This stay allows up to ${guestCapacity} guests. Infants under 2 are not included in the occupancy limit.`, kind: 'error' })
+      return
+    }
     setBusy(true)
     setNotice(null)
     try {
-      await createBooking({ property_id: property.id, guest_name: guestName.trim(), check_in: checkIn, check_out: checkOut })
+      await createBooking({
+        property_id: property.id,
+        guest_name: guestName.trim(),
+        check_in: checkIn,
+        check_out: checkOut,
+        adults,
+        children,
+        infants,
+        pets,
+      })
       setNotice({ text: 'Your stay is booked! You can find it in your bookings.', kind: 'success' })
     } catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
     finally { setBusy(false) }
@@ -275,6 +319,7 @@ function PropertyPage() {
   if (loading) return <div className="page-wrap"><Loading label="Opening this lovely place…" /></div>
   if (!property) return <div className="page-wrap"><Notice>{notice?.text ?? 'We couldn’t find this stay.'}</Notice><Link to="/" className="back-link"><ArrowLeft size={16} /> Back to stays</Link></div>
   const propertyImages = property.image_urls?.length ? property.image_urls : property.image_url ? [property.image_url] : []
+  const guestCapacity = property.max_guests ?? 2
   return <div className="page-wrap detail-page">
     <Link to="/" className="back-link"><ArrowLeft size={16} /> All stays</Link>
     <div className="detail-layout">
@@ -299,10 +344,18 @@ function PropertyPage() {
         ] as const).filter(([, items]) => items?.length).map(([heading, items]) => <section className="property-detail-section" key={heading}><h2>{heading}</h2><ul>{items.map((item, index) => { const ItemIcon = detailItemIcon(item); return <li key={`${item}-${index}`}><ItemIcon size={14} />{item}</li> })}</ul></section>)}</div>
         <div className="detail-perks"><div><CalendarDays size={18} /><span>Flexible dates</span></div><div><Users size={18} /><span>Made for good company</span></div><div><Heart size={18} /><span>Thoughtfully hosted</span></div></div>
       </section>
-      <aside className="booking-card"><div className="booking-price"><strong>{formatPrice(property.price_per_night)}</strong><span> / night</span></div><p className="booking-card-note">Pick your dates and we’ll take it from here.</p>
+      <aside className="booking-card"><div className="booking-price"><strong>{formatPrice(property.price_per_night)}</strong><span> / night</span></div><p className="booking-card-note">Your stay, tailored to your group.</p>
         {notice && <Notice kind={notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
         <form className="booking-form" onSubmit={book}>
           <label className="form-field"><span>YOUR NAME</span><input required value={guestName} onChange={e => setGuestName(e.target.value)} placeholder="The name on your booking" maxLength={100} /></label>
+          <section className="guest-selector" aria-label="Guests and pets">
+            <div className="guest-selector-heading"><Users size={17} /><span><strong>Who’s coming?</strong><small>Choose your group size</small></span><span className="guest-total">{adults + children} guests</span></div>
+            <BookingGuestCounter label="Adults" description="Ages 18+" icon={UserRound} value={adults} min={1} max={Math.max(1, guestCapacity - children)} onChange={setAdults} />
+            <BookingGuestCounter label="Children" description="Ages 2–17" icon={Baby} value={children} min={0} max={Math.max(0, guestCapacity - adults)} onChange={setChildren} />
+            <BookingGuestCounter label="Infants" description="Under 2 · don’t count toward occupancy" icon={Baby} value={infants} min={0} max={5} onChange={setInfants} />
+            <BookingGuestCounter label="Pets" description="Please check the property rules" icon={PawPrint} value={pets} min={0} max={5} onChange={setPets} />
+            <p className="guest-capacity-note"><Building2 size={13} /> Maximum {guestCapacity} guests, excluding infants under 2</p>
+          </section>
           <div className="date-fields"><label className="form-field"><span>CHECK IN</span><input aria-label="Check-in date" type="date" min={today} required value={checkIn} onChange={e => { setCheckIn(e.target.value); if (checkOut && checkOut <= e.target.value) setCheckOut('') }} /></label><label className="form-field"><span>CHECK OUT</span><input aria-label="Check-out date" type="date" min={checkIn || today} required value={checkOut} onChange={e => setCheckOut(e.target.value)} /></label></div>
           {nights > 0 && !dateError && <div className="total-row" aria-live="polite"><span>{nights} {nights === 1 ? 'night' : 'nights'} · {formatPrice(property.price_per_night)} per night</span><strong>{formatPrice(calculateTotal(property.price_per_night, nights))}</strong></div>}
           {dateError && <p className="date-validation-hint" role="status">{dateError}</p>}
@@ -574,7 +627,7 @@ function AccountPage() {
     {notice && <Notice kind={notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
     {loadingBookings ? <Loading label="Gathering your bookings…" /> : bookings.length ? <div className="booking-list">{bookings.map(booking => <article className="booking-row" key={booking.id}>
       <div className="booking-property-thumb">{booking.property?.image_url ? <img src={booking.property.image_url} alt="" /> : <div className="photo-placeholder"><span>tk</span></div>}</div>
-      <div className="booking-details"><span className={`status-pill ${booking.status === 'Active' ? 'status-live' : 'status-paused'}`}><span />{booking.status}</span><h3>{booking.property?.title ?? 'A lovely stay'}</h3><span className="muted-line"><MapPin size={13} /> {booking.property?.location}</span>{role === 'host' && <span className="guest-name"><Users size={13} /> Guest: {booking.guest_name}</span>}</div>
+      <div className="booking-details"><span className={`status-pill ${booking.status === 'Active' ? 'status-live' : 'status-paused'}`}><span />{booking.status}</span><h3>{booking.property?.title ?? 'A lovely stay'}</h3><span className="muted-line"><MapPin size={13} /> {booking.property?.location}</span>{role === 'host' && <span className="guest-name"><Users size={13} /> Guest: {booking.guest_name}</span>}<span className="booking-guest-summary"><Users size={13} /> {booking.adults} {booking.adults === 1 ? 'adult' : 'adults'}{booking.children > 0 && ` · ${booking.children} ${booking.children === 1 ? 'child' : 'children'}`}{booking.infants > 0 && ` · ${booking.infants} ${booking.infants === 1 ? 'infant' : 'infants'}`}{booking.pets > 0 && ` · ${booking.pets} ${booking.pets === 1 ? 'pet' : 'pets'}`}</span></div>
       <div className="booking-dates"><span>CHECK IN <strong>{formatBookingDate(booking.check_in)}</strong></span><span>CHECK OUT <strong>{formatBookingDate(booking.check_out)}</strong></span></div>
       <div className="booking-total"><span>TOTAL</span><strong>{formatPrice(booking.total_price)}</strong></div>
       {role === 'guest' && booking.status === 'Active' && <div className="booking-actions">{editingId === booking.id ? <div className="inline-date-edit"><input aria-label="New check-in" type="date" min={today} value={editCheckIn} onChange={e => setEditCheckIn(e.target.value)} /><input aria-label="New check-out" type="date" min={editCheckIn || today} value={editCheckOut} onChange={e => setEditCheckOut(e.target.value)} /><button className="button button-dark button-small" onClick={() => void changeDates(booking)}>Save</button><button className="text-button" onClick={() => setEditingId(null)}>Cancel</button></div> : <><button className="button button-outline button-small" onClick={() => { setEditingId(booking.id); setEditCheckIn(booking.check_in); setEditCheckOut(booking.check_out) }}>Change dates</button><button className="text-button delete-action" onClick={() => void cancel(booking)}>Cancel booking</button></>}</div>}

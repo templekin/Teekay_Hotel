@@ -221,6 +221,23 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .booking-price > span { color: #8a8d83; font-size: 13.07px; }
 .booking-card-note { margin: 5px 0 19px; color: #8d8f85; font-size: 11.88px; }
 .booking-form { display: grid; gap: 13px; }
+.guest-selector { display: grid; gap: 2px; padding: 13px; border: 1px solid #e6e9e1; border-radius: 8px; background: linear-gradient(145deg, #fff, #f8faf6); box-shadow: inset 0 1px rgba(255,255,255,.9); }
+.guest-selector-heading { display: flex; align-items: center; gap: 9px; padding: 2px 1px 9px; color: #64755c; }
+.guest-selector-heading > span:nth-child(2) { display: grid; gap: 2px; }
+.guest-selector-heading strong { color: #3b4437; font-size: 12px; }
+.guest-selector-heading small { color: #8c9086; font-size: 10px; }
+.guest-total { margin-left: auto; padding: 5px 8px; border: 1px solid #e5e9e0; border-radius: 20px; color: #53634d; background: #f2f5ef; font-size: 10px; font-weight: 700; }
+.guest-counter { display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 9px 1px; border-top: 1px solid #eff0ec; }
+.guest-counter-label { display: flex; align-items: center; gap: 9px; color: #73816a; }
+.guest-counter-label > span { display: grid; gap: 2px; }
+.guest-counter-label strong { color: #444c40; font-size: 11px; font-weight: 650; }
+.guest-counter-label small { color: #96998f; font-size: 9px; line-height: 1.4; }
+.guest-counter-controls { display: flex; align-items: center; gap: 9px; }
+.guest-counter-controls button { width: 27px; height: 27px; display: grid; place-items: center; padding: 0; border: 1px solid #dfe4da; border-radius: 50%; color: #506348; background: #fff; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+.guest-counter-controls button:hover:not(:disabled) { transform: translateY(-1px); border-color: #9baa91; background: #eff3eb; }
+.guest-counter-controls button:disabled { opacity: .38; cursor: not-allowed; }
+.guest-counter-controls output { min-width: 16px; color: #343c31; font-size: 12px; font-weight: 700; text-align: center; }
+.guest-capacity-note { display: flex; align-items: center; gap: 5px; margin: 4px 0 0; padding-top: 8px; border-top: 1px solid #eff0ec; color: #888d82; font-size: 9px; }
 .form-field { display: flex; flex-direction: column; gap: 7px; }
 .form-field input, .form-field textarea { width: 100%; min-height: 39px; padding: 9px 10px; border: 1px solid #e9e8e1; border-radius: 4px; outline: 0; color: #41463d; background: white; font: inherit; font-size: 13.07px; }
 .form-field input { height: 39px; padding: 0 10px; }
@@ -324,6 +341,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .booking-row { min-height: 122px; display: grid; grid-template-columns: 95px minmax(150px,1fr) 175px 90px auto; align-items: center; gap: 17px; padding: 14px 9px; border-bottom: 1px solid #e9e7df; }
 .booking-property-thumb { width: 95px; height: 82px; }
 .booking-details h3 { margin: 6px 0 5px; }
+.booking-guest-summary { display: flex; align-items: center; gap: 5px; margin-top: 6px; color: #687560; font-size: 10px; }
 .guest-name { display: flex; align-items: center; gap: 4px; margin-top: 6px; color: #85877d; font-size: 10.69px; }
 .booking-dates { display: flex; flex-direction: column; gap: 8px; }
 .booking-dates span, .booking-total > span { display: flex; flex-direction: column; gap: 3px; color: #989990; font-size: 8.32px; font-weight: 700; letter-spacing: .8px; }

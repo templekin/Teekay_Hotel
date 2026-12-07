@@ -42,6 +42,12 @@ function apiError(res, error) {
   if (details.includes('bookings_dates_valid')) {
     return res.status(400).json({ error: 'Check-in cannot be in the past and check-out must be after check-in.' })
   }
+  if (details.includes('bookings_guest_capacity_valid')) {
+    return res.status(400).json({ error: 'The selected group is larger than this property’s guest limit.' })
+  }
+  if (details.includes('bookings_guest_counts_valid')) {
+    return res.status(400).json({ error: 'Enter valid guest and pet counts.' })
+  }
   if (details.includes('properties_image_storage_valid')) {
     return res.status(400).json({ error: 'Upload a JPG or PNG image up to 2 MB to your property-images folder before saving.' })
   }

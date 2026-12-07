@@ -41,6 +41,10 @@ create table if not exists public.bookings (
   property_id uuid not null references public.properties(id) on delete cascade,
   guest_id uuid not null references auth.users(id) on delete cascade,
   guest_name text not null constraint bookings_guest_name_valid check (char_length(btrim(guest_name)) between 1 and 100),
+  adults integer not null default 1,
+  children integer not null default 0,
+  infants integer not null default 0,
+  pets integer not null default 0,
   check_in date not null,
   check_out date not null,
   total_price numeric(14, 2) not null default 0,
@@ -53,6 +57,11 @@ create table if not exists public.bookings (
       daterange(check_in, check_out, '[)') with &&
     ) where (status = 'Active')
 );
+
+alter table public.bookings add column if not exists adults integer not null default 1;
+alter table public.bookings add column if not exists children integer not null default 0;
+alter table public.bookings add column if not exists infants integer not null default 0;
+alter table public.bookings add column if not exists pets integer not null default 0;
 
 create index if not exists properties_host_id_idx on public.properties(host_id);
 create index if not exists properties_browse_idx on public.properties(is_listed, price_per_night);
@@ -240,6 +249,7 @@ set search_path = ''
 as $$
 declare
   nightly_rate numeric(12, 2);
+  property_guest_limit integer;
 begin
   if tg_op = 'INSERT' then
     if auth.uid() is null or new.guest_id <> auth.uid()
@@ -257,6 +267,10 @@ begin
     if old.status <> 'Active' or new.guest_id <> old.guest_id
       or new.property_id <> old.property_id
       or new.guest_name <> old.guest_name
+      or new.adults <> old.adults
+      or new.children <> old.children
+      or new.infants <> old.infants
+      or new.pets <> old.pets
       or new.created_at <> old.created_at then
       raise exception 'This booking cannot be changed.';
     end if;
@@ -281,13 +295,24 @@ begin
   if char_length(btrim(new.guest_name)) not between 1 and 100 then
     raise exception 'Guest name is required and must be 100 characters or fewer.';
   end if;
+  if new.adults < 1 or new.adults > 100
+    or new.children < 0 or new.children > 100
+    or new.infants < 0 or new.infants > 5
+    or new.pets < 0 or new.pets > 5 then
+    raise exception 'Enter valid guest and pet counts.'
+      using errcode = '23514', constraint = 'bookings_guest_counts_valid';
+  end if;
 
-  select p.price_per_night into nightly_rate
+  select p.price_per_night, p.max_guests into nightly_rate, property_guest_limit
   from public.properties p
   where p.id = new.property_id
     and (tg_op = 'UPDATE' or p.is_listed = true);
   if nightly_rate is null then
     raise exception 'This property is not available for booking.' using errcode = 'P0002';
+  end if;
+  if new.adults + new.children > property_guest_limit then
+    raise exception 'This stay allows up to the listed maximum number of guests.'
+      using errcode = '23514', constraint = 'bookings_guest_capacity_valid';
   end if;
 
   new.guest_name := btrim(new.guest_name);

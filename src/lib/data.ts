@@ -66,7 +66,7 @@ export async function uploadPropertyVideo(file: File, hostId: string) {
   return data.publicUrl
 }
 
-export async function createBooking(input: Pick<Booking, 'property_id' | 'guest_name' | 'check_in' | 'check_out'>) {
+export async function createBooking(input: Pick<Booking, 'property_id' | 'guest_name' | 'check_in' | 'check_out' | 'adults' | 'children' | 'infants' | 'pets'>) {
   return apiRequest<Booking>('/bookings', { method: 'POST', body: JSON.stringify(input) })
 }
 
