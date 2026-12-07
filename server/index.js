@@ -271,16 +271,17 @@ app.patch('/api/bookings/:id', requireSupabase, authenticate, requireRole('guest
   return res.json(data)
 })
 
-app.delete('/api/bookings/:id', requireSupabase, authenticate, requireRole('guest'), validateId, async (req, res) => {
-  const { data, error } = await req.db.from('bookings')
+app.delete('/api/bookings/:id', requireSupabase, authenticate, validateId, async (req, res) => {
+  const role = req.user.app_metadata?.role
+  if (role !== 'guest' && role !== 'host') return res.status(403).json({ error: 'Your account does not have a supported role.' })
+  let query = req.db.from('bookings')
     .update({ status: 'Cancelled' })
     .eq('id', req.params.id)
-    .eq('guest_id', req.user.id)
     .in('status', ['Pending', 'Confirmed'])
-    .select('*')
-    .maybeSingle()
+  if (role === 'guest') query = query.eq('guest_id', req.user.id)
+  const { data, error } = await query.select('*').maybeSingle()
   if (error) return apiError(res, error)
-  if (!data) return res.status(404).json({ error: 'Your pending or confirmed booking could not be found.' })
+  if (!data) return res.status(404).json({ error: 'Your pending or confirmed booking could not be found for cancellation.' })
   return res.json(data)
 })
 

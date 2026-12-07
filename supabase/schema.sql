@@ -282,6 +282,32 @@ begin
         select 1 from public.properties p
         where p.id = old.property_id and p.host_id = auth.uid()
       ) then
+      if new.status = 'Cancelled' then
+        if old.status not in ('Pending', 'Confirmed')
+          or new.guest_id <> old.guest_id
+          or new.property_id <> old.property_id
+          or new.guest_name <> old.guest_name
+          or new.adults <> old.adults
+          or new.children <> old.children
+          or new.infants <> old.infants
+          or new.pets <> old.pets
+          or new.check_in <> old.check_in
+          or new.check_out <> old.check_out
+          or new.total_price <> old.total_price
+          or new.created_at <> old.created_at then
+          raise exception 'Hosts can only cancel pending or confirmed bookings for their own properties.';
+        end if;
+        if char_length(btrim(new.host_message)) > 500 then
+          raise exception 'Owner messages must be 500 characters or fewer.';
+        end if;
+        if btrim(new.host_message) = '' then
+          new.host_message := 'The property owner cancelled this booking.';
+        else
+          new.host_message := btrim(new.host_message);
+        end if;
+        new.total_price := old.total_price;
+        return new;
+      end if;
       if old.status <> 'Pending' or new.status not in ('Confirmed', 'Declined')
         or new.guest_id <> old.guest_id
         or new.property_id <> old.property_id
@@ -463,7 +489,7 @@ drop policy if exists "Hosts can decide bookings for their properties" on public
 create policy "Hosts can decide bookings for their properties"
   on public.bookings for update to authenticated
   using (
-    status = 'Pending'
+    status in ('Pending', 'Confirmed')
     and (select public.shortlet_role()) = 'host'
     and exists (
       select 1 from public.properties p
@@ -471,7 +497,7 @@ create policy "Hosts can decide bookings for their properties"
     )
   )
   with check (
-    status in ('Confirmed', 'Declined')
+    status in ('Confirmed', 'Declined', 'Cancelled')
     and (select public.shortlet_role()) = 'host'
     and exists (
       select 1 from public.properties p

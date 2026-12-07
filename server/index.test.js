@@ -144,7 +144,6 @@ describe('REST API authentication and roles', () => {
     const headers = { token: 'host-token' }
     expect(await request('/api/bookings', { ...headers, method: 'POST', body: validBooking })).toMatchObject({ status: 403 })
     expect(await request(`/api/bookings/${propertyId}`, { ...headers, method: 'PATCH', body: { check_in: '2099-06-10', check_out: '2099-06-12' } })).toMatchObject({ status: 403 })
-    expect(await request(`/api/bookings/${propertyId}`, { ...headers, method: 'DELETE' })).toMatchObject({ status: 403 })
     expect(mocks.from).not.toHaveBeenCalled()
   })
 
@@ -380,5 +379,18 @@ describe('booking CRUD endpoints', () => {
       values: [{ status: 'Cancelled' }],
     })
     expect(mocks.calls).toContainEqual({ table: 'bookings', method: 'in', values: ['status', ['Pending', 'Confirmed']] })
+    expect(mocks.calls).toContainEqual({ table: 'bookings', method: 'eq', values: ['guest_id', users['guest-token'].id] })
+  })
+
+  it('lets a host cancel pending or confirmed bookings for their own properties', async () => {
+    mocks.queryResult = { data: { id: propertyId, status: 'Cancelled' }, error: null }
+    expect(await request(`/api/bookings/${propertyId}`, { method: 'DELETE', token: 'host-token' })).toMatchObject({ status: 200 })
+    expect(mocks.calls.find(call => call.method === 'update')).toEqual({
+      table: 'bookings',
+      method: 'update',
+      values: [{ status: 'Cancelled' }],
+    })
+    expect(mocks.calls).toContainEqual({ table: 'bookings', method: 'in', values: ['status', ['Pending', 'Confirmed']] })
+    expect(mocks.calls).not.toContainEqual({ table: 'bookings', method: 'eq', values: ['guest_id', users['host-token'].id] })
   })
 })
