@@ -249,15 +249,101 @@ function CatalogPage() {
   )
 }
 
-function PropertyCard({ property, recommendation = false }: { property: Property; recommendation?: boolean }) {
-  return <Link to={`/properties/${property.id}`} className={`property-card${recommendation ? ' property-card-recommendation' : ''}`}>
+function BookingPage() {
+  const [params, setParams] = useSearchParams()
+  const [destination, setDestination] = useState(params.get('destination') ?? '')
+  const [checkIn, setCheckIn] = useState(params.get('check_in') ?? '')
+  const [checkOut, setCheckOut] = useState(params.get('check_out') ?? '')
+  const [adults, setAdults] = useState(Math.max(1, Number(params.get('adults')) || 1))
+  const [children, setChildren] = useState(Math.max(0, Number(params.get('children')) || 0))
+  const [budget, setBudget] = useState(params.get('max_price') ?? '')
+  const [properties, setProperties] = useState<Property[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const today = bookingTodayUtc()
+
+  async function searchStays(values: { destination: string; checkIn: string; checkOut: string; adults: number; children: number; budget: string }, updateUrl: boolean) {
+    setLoading(true)
+    setError('')
+    try {
+      if (!Number.isInteger(values.adults) || values.adults < 1 || !Number.isInteger(values.children) || values.children < 0 || values.adults + values.children > 20) {
+        throw new Error('Choose a valid group size of up to 20 guests.')
+      }
+      if (values.checkIn || values.checkOut) {
+        if (!values.checkIn || !values.checkOut) throw new Error('Choose both check-in and check-out dates.')
+        const dateError = validateBookingDates(values.checkIn, values.checkOut, today)
+        if (dateError) throw new Error(dateError)
+      }
+      const maxPrice = values.budget.trim() ? Number(values.budget) : null
+      if (maxPrice !== null && (!Number.isFinite(maxPrice) || maxPrice <= 0)) throw new Error('Maximum nightly budget must be greater than zero.')
+      const results = await listProperties(values.destination.trim(), maxPrice)
+      setProperties(results.filter(property => (property.max_guests ?? 2) >= values.adults + values.children))
+      if (updateUrl) {
+        const next = new URLSearchParams()
+        if (values.destination.trim()) next.set('destination', values.destination.trim())
+        if (values.checkIn) next.set('check_in', values.checkIn)
+        if (values.checkOut) next.set('check_out', values.checkOut)
+        next.set('adults', String(values.adults))
+        if (values.children) next.set('children', String(values.children))
+        if (values.budget.trim()) next.set('max_price', values.budget.trim())
+        setParams(next)
+      }
+    } catch (reason) {
+      setError(getErrorMessage(reason))
+      setProperties([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void searchStays({ destination, checkIn, checkOut, adults, children, budget }, false)
+  }, [])
+
+  function search(event: FormEvent) {
+    event.preventDefault()
+    void searchStays({ destination, checkIn, checkOut, adults, children, budget }, true)
+  }
+
+  const bookingQuery = params.toString()
+  return <div className="page-wrap booking-page">
+    <section className="booking-hero">
+      <div className="booking-hero-orbit booking-hero-orbit-one" />
+      <div className="booking-hero-orbit booking-hero-orbit-two" />
+      <div className="booking-hero-copy"><span className="eyebrow"><Sparkles size={14} /> YOUR NEXT STAY, IN SYNC</span><h1>Find a stay<br />that <em>fits.</em></h1><p>Thoughtful places. Your dates. A better way to get there.</p><div className="booking-hero-proof"><span><Check size={14} /> Carefully listed stays</span><span><ShieldCheck size={14} /> Secure booking</span></div></div>
+      <div className="booking-hero-art" aria-hidden="true"><div className="booking-art-window"><span /><span /><span /><div className="booking-art-sun" /><div className="booking-art-horizon" /></div><div className="booking-art-caption"><span>YOUR SPACE TO RESET</span><strong>Somewhere<br />good starts here.</strong></div><div className="booking-art-chip"><Sparkles size={14} /> STAY A LITTLE DIFFERENT</div></div>
+    </section>
+    <section className="booking-search-shell" aria-label="Search for a stay">
+      <div className="booking-search-heading"><div><span className="eyebrow">MAKE IT YOURS</span><h2>Where are you headed?</h2></div><span className="booking-search-step"><span>01</span> PLAN YOUR STAY</span></div>
+      <form className="booking-search-form" onSubmit={search}>
+        <label className="booking-search-field booking-destination-field"><MapPin size={19} /><span><span className="field-caption">DESTINATION</span><input value={destination} onChange={event => setDestination(event.target.value)} placeholder="City, neighbourhood, or area" /></span></label>
+        <label className="booking-search-field"><CalendarDays size={18} /><span><span className="field-caption">CHECK IN</span><input aria-label="Booking search check-in date" type="date" min={today} value={checkIn} onChange={event => { setCheckIn(event.target.value); if (checkOut && checkOut <= event.target.value) setCheckOut('') }} /></span></label>
+        <label className="booking-search-field"><CalendarDays size={18} /><span><span className="field-caption">CHECK OUT</span><input aria-label="Booking search check-out date" type="date" min={checkIn || today} value={checkOut} onChange={event => setCheckOut(event.target.value)} /></span></label>
+        <label className="booking-search-field"><Users size={18} /><span><span className="field-caption">ADULTS</span><input aria-label="Number of adults" type="number" min="1" max="20" value={adults} onChange={event => setAdults(Number(event.target.value))} /></span></label>
+        <label className="booking-search-field"><Baby size={18} /><span><span className="field-caption">CHILDREN</span><input aria-label="Number of children" type="number" min="0" max="19" value={children} onChange={event => setChildren(Number(event.target.value))} /></span></label>
+        <label className="booking-search-field booking-budget-field"><SlidersHorizontal size={18} /><span><span className="field-caption">MAX PER NIGHT</span><span className="booking-budget-input"><span>₦</span><input aria-label="Maximum price per night" type="number" min="1" step="1" value={budget} onChange={event => setBudget(event.target.value)} placeholder="Any budget" /></span></span></label>
+        <button className="button button-dark booking-submit" type="submit"><Search size={17} /> Find my stay <ArrowRight size={16} /></button>
+      </form>
+      <p className="booking-search-note"><ShieldCheck size={14} /> Your dates are carried into booking. Availability is confirmed when you place your reservation.</p>
+    </section>
+    <section className="booking-results" aria-labelledby="booking-results-heading">
+      <div className="booking-results-heading"><div><span className="eyebrow">THE GOOD PLACES</span><h2 id="booking-results-heading">{destination.trim() ? `Stays around ${destination.trim()}` : 'Explore all stays'}</h2><p>Spaces picked for the way you want to travel.</p></div><span className="booking-results-count">{properties.length} {properties.length === 1 ? 'stay' : 'stays'} for {adults + children}</span></div>
+      {error && <Notice>{error}</Notice>}
+      {loading ? <Loading label="Finding your next stay…" /> : properties.length ? <div className="property-grid booking-property-grid">{properties.map(property => <PropertyCard key={property.id} property={property} to={`/properties/${property.id}${bookingQuery ? `?${bookingQuery}` : ''}`} bookingAction />)}</div> : !error ? <div className="empty-state booking-empty"><div className="empty-icon"><Search size={23} /></div><h3>No matching stays just yet</h3><p>Try a nearby area, adjust your budget, or choose a smaller group.</p><button className="button button-quiet" onClick={() => { setDestination(''); setCheckIn(''); setCheckOut(''); setAdults(1); setChildren(0); setBudget(''); void searchStays({ destination: '', checkIn: '', checkOut: '', adults: 1, children: 0, budget: '' }, true) }}>Reset search <X size={15} /></button></div> : null}
+    </section>
+  </div>
+}
+
+function PropertyCard({ property, recommendation = false, bookingAction = false, to }: { property: Property; recommendation?: boolean; bookingAction?: boolean; to?: string }) {
+  return <Link to={to ?? `/properties/${property.id}`} className={`property-card${recommendation ? ' property-card-recommendation' : ''}${bookingAction ? ' property-card-booking' : ''}`}>
     <div className="property-photo">{property.image_url ? <img src={property.image_url} alt={property.title} /> : <div className="photo-placeholder"><span>tk</span></div>}<span className="photo-badge">A LITTLE GETAWAY</span><span className="photo-arrow"><ArrowUpRight size={17} /></span></div>
-    <div className="property-card-info"><div><h3>{property.title}</h3><span><MapPin size={13} /> {property.location}</span></div>{recommendation ? <div className="recommendation-card-meta"><span><BedDouble size={13} /> {property.bedrooms ?? 1} {(property.bedrooms ?? 1) === 1 ? 'bedroom' : 'bedrooms'}</span><span><Users size={13} /> Up to {property.max_guests ?? 2}</span></div> : null}<p className="card-price"><strong>{formatPrice(property.price_per_night)}</strong><span> / night</span></p></div>
+    <div className="property-card-info"><div><h3>{property.title}</h3><span><MapPin size={13} /> {property.location}</span></div>{(recommendation || bookingAction) ? <div className="recommendation-card-meta"><span><BedDouble size={13} /> {property.bedrooms ?? 1} {(property.bedrooms ?? 1) === 1 ? 'bedroom' : 'bedrooms'}</span><span><Users size={13} /> Up to {property.max_guests ?? 2}</span></div> : null}<p className="card-price"><strong>{formatPrice(property.price_per_night)}</strong><span> / night</span></p>{bookingAction && <span className="card-booking-action">Explore stay <ArrowRight size={14} /></span>}</div>
   </Link>
 }
 
 function PropertyPage() {
   const { id = '' } = useParams()
+  const [bookingParams] = useSearchParams()
   const { user, role } = useAuth()
   const navigate = useNavigate()
   const [property, setProperty] = useState<Property | null>(null)
@@ -265,11 +351,11 @@ function PropertyPage() {
   const [similarLoading, setSimilarLoading] = useState(false)
   const [similarError, setSimilarError] = useState('')
   const [selectedImage, setSelectedImage] = useState(0)
-  const [checkIn, setCheckIn] = useState('')
-  const [checkOut, setCheckOut] = useState('')
+  const [checkIn, setCheckIn] = useState(bookingParams.get('check_in') ?? '')
+  const [checkOut, setCheckOut] = useState(bookingParams.get('check_out') ?? '')
   const [guestName, setGuestName] = useState(user?.user_metadata.full_name ?? '')
-  const [adults, setAdults] = useState(1)
-  const [children, setChildren] = useState(0)
+  const [adults, setAdults] = useState(Math.max(1, Number(bookingParams.get('adults')) || 1))
+  const [children, setChildren] = useState(Math.max(0, Number(bookingParams.get('children')) || 0))
   const [infants, setInfants] = useState(0)
   const [pets, setPets] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -281,8 +367,12 @@ function PropertyPage() {
     setLoading(true)
     setProperty(null)
     setSelectedImage(0)
+    setCheckIn(bookingParams.get('check_in') ?? '')
+    setCheckOut(bookingParams.get('check_out') ?? '')
+    setAdults(Math.max(1, Number(bookingParams.get('adults')) || 1))
+    setChildren(Math.max(0, Number(bookingParams.get('children')) || 0))
     void getProperty(id).then(setProperty).catch(e => setNotice({ text: getErrorMessage(e), kind: 'error' })).finally(() => setLoading(false))
-  }, [id])
+  }, [id, bookingParams])
 
   useEffect(() => {
     if (!property) return
@@ -703,6 +793,7 @@ function NotFound() {
 export default function App() {
   return <Layout><Routes>
     <Route path="/" element={<CatalogPage />} />
+    <Route path="/booking" element={<BookingPage />} />
     <Route path="/properties/:id" element={<PropertyPage />} />
     <Route path="/host" element={<RequireRole role="host"><HostPage /></RequireRole>} />
     <Route path="/host/properties/new" element={<RequireRole role="host"><PropertyFormPage /></RequireRole>} />

@@ -26,6 +26,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </button>
         <nav className={`main-nav ${menuOpen ? 'is-open' : ''}`}>
           <NavLink to="/#stays" onClick={() => setMenuOpen(false)}>Explore stays</NavLink>
+          <NavLink to="/booking" onClick={() => setMenuOpen(false)}>Booking</NavLink>
           {user && role === 'host' && <NavLink to="/host" onClick={() => setMenuOpen(false)}>Host dashboard</NavLink>}
           {user && <NavLink to="/account" onClick={() => setMenuOpen(false)}>{role === 'host' ? 'Guest bookings' : 'My bookings'}</NavLink>}
         </nav>
