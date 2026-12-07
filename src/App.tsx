@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction, type TouchEvent as ReactTouchEvent } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { AirVent, ArrowLeft, ArrowRight, ArrowUpRight, Baby, Bath, BedDouble, Building2, CalendarDays, Car, Check, ChevronDown, Cigarette, ClipboardList, Clock3, Coffee, CookingPot, Dumbbell, DoorOpen, Heart, Home, MapPin, Microwave, Minus, Pause, PawPrint, Pencil, Play, Plus, Refrigerator, Search, ShieldCheck, SlidersHorizontal, Sun, TreePine, Tv, Upload, UserRound, Users, WashingMachine, Waves, Wifi, type LucideIcon, X } from 'lucide-react'
+import { AirVent, AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, Baby, Bath, BedDouble, Building2, CalendarDays, Car, Check, ChevronDown, Cigarette, ClipboardList, Clock3, Coffee, CookingPot, Dumbbell, DoorOpen, Eye, EyeOff, Heart, Home, MapPin, Microwave, Minus, Pause, PawPrint, Pencil, Play, Plus, Refrigerator, Search, ShieldCheck, SlidersHorizontal, Sun, TreePine, Tv, Upload, UserRound, Users, WashingMachine, Waves, Wifi, type LucideIcon, X } from 'lucide-react'
 import { Layout } from './components/Layout'
 import { BrandGlyph } from './components/BrandGlyph'
 import { BrandLockup } from './components/BrandLockup'
@@ -12,6 +12,25 @@ import { supabase } from './lib/supabase'
 
 function Notice({ children, kind = 'error', onClose }: { children: ReactNode; kind?: 'error' | 'success'; onClose?: () => void }) {
   return <div className={`notice notice-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{kind === 'success' ? <Check size={17} /> : <span className="notice-dot" />}<span>{children}</span>{onClose && <button className="notice-close" aria-label="Dismiss" onClick={onClose}><X size={15} /></button>}</div>
+}
+
+function ConfirmationDialog({ title, message, confirmLabel, cancelLabel = 'Go back', busy = false, onCancel, onConfirm }: { title: string; message: string; confirmLabel: string; cancelLabel?: string; busy?: boolean; onCancel: () => void; onConfirm: () => void }) {
+  useEffect(() => {
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !busy) onCancel()
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [busy, onCancel])
+
+  return <div className="app-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onCancel() }}>
+    <section className="app-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="app-confirm-title" aria-describedby="app-confirm-message">
+      <span className="app-confirm-icon"><AlertTriangle size={20} /></span>
+      <h2 id="app-confirm-title">{title}</h2>
+      <p id="app-confirm-message">{message}</p>
+      <div className="app-confirm-actions"><button type="button" className="button button-outline" onClick={onCancel} disabled={busy} autoFocus>{cancelLabel}</button><button type="button" className="button button-danger" onClick={onConfirm} disabled={busy}>{busy ? 'Please wait…' : confirmLabel}</button></div>
+    </section>
+  </div>
 }
 
 const DEFAULT_APARTMENT_FEATURES = ['Balcony', 'Private entrance', 'City view', 'Work desk', 'Air conditioning']
@@ -612,21 +631,24 @@ function HostPage() {
   const [properties, setProperties] = useState<Property[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<Property | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   async function load() {
     if (!user) return
     setLoading(true)
     try { setProperties(await hostProperties()); setError('') }
-    catch (e) { setError(getErrorMessage(e)) }
+    catch (e) { setDeleteTarget(null); setError(getErrorMessage(e)) }
     finally { setLoading(false) }
   }
   useEffect(() => { void load() }, [user])
 
-  async function deleteProperty(property: Property) {
-    if (property.is_listed) { setError('Unlist this stay before deleting it.'); return }
-    if (!window.confirm(`Permanently delete “${property.title}”?`)) return
-    try { await removeProperty(property.id); await load() }
+  async function deleteProperty() {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try { await removeProperty(deleteTarget.id); setDeleteTarget(null); await load() }
     catch (e) { setError(getErrorMessage(e)) }
+    finally { setDeleting(false) }
   }
 
   return <div className="page-wrap dashboard-page">
@@ -639,9 +661,10 @@ function HostPage() {
         <td data-label="Location"><span className="muted-line"><MapPin size={14} /> {property.location}</span></td>
         <td data-label="Price per night" className="host-table-price">{formatPrice(property.price_per_night)}<span> / night</span></td>
         <td><span className={`status-pill ${property.is_listed ? 'status-live' : 'status-paused'}`}><span />{property.is_listed ? 'Live' : 'Unlisted'}</span></td>
-        <td><div className="row-actions"><button className="button button-outline button-small" onClick={() => navigate(`/host/properties/${property.id}/edit`)}>Edit</button><button className="button button-quiet button-small" onClick={async () => { try { await saveProperty({ title: property.title, location: property.location, price_per_night: property.price_per_night, image_url: property.image_url, image_urls: property.image_urls, video_url: property.video_url, apartment_features: property.apartment_features, apartment_amenities: property.apartment_amenities, property_amenities: property.property_amenities, property_rules: property.property_rules, bedrooms: property.bedrooms ?? 1, beds: property.beds ?? 1, bathrooms: property.bathrooms ?? 1, max_guests: property.max_guests ?? 2, is_listed: !property.is_listed }, property.id); await load() } catch (e) { setError(getErrorMessage(e)) } }}>{property.is_listed ? 'Unlist' : 'List'}</button><button className="text-button delete-action" onClick={() => void deleteProperty(property)} disabled={property.is_listed} title={property.is_listed ? 'Unlist this property before deleting it.' : 'Delete this unlisted property.'}>Delete</button>{property.is_listed && <span className="delete-hint">Unlist to delete</span>}</div></td>
+        <td><div className="row-actions"><button className="button button-outline button-small" onClick={() => navigate(`/host/properties/${property.id}/edit`)}>Edit</button><button className="button button-quiet button-small" onClick={async () => { try { await saveProperty({ title: property.title, location: property.location, price_per_night: property.price_per_night, image_url: property.image_url, image_urls: property.image_urls, video_url: property.video_url, apartment_features: property.apartment_features, apartment_amenities: property.apartment_amenities, property_amenities: property.property_amenities, property_rules: property.property_rules, bedrooms: property.bedrooms ?? 1, beds: property.beds ?? 1, bathrooms: property.bathrooms ?? 1, max_guests: property.max_guests ?? 2, is_listed: !property.is_listed }, property.id); await load() } catch (e) { setError(getErrorMessage(e)) } }}>{property.is_listed ? 'Unlist' : 'List'}</button><button className="text-button delete-action" onClick={() => { if (property.is_listed) setError('Unlist this stay before deleting it.'); else setDeleteTarget(property) }} disabled={property.is_listed} title={property.is_listed ? 'Unlist this property before deleting it.' : 'Delete this unlisted property.'}>Delete</button>{property.is_listed && <span className="delete-hint">Unlist to delete</span>}</div></td>
       </tr>)}</tbody></table></div> : <div className="empty-state dashboard-empty"><div className="empty-icon"><HouseIcon /></div><span className="eyebrow">A HOST'S FIRST LITTLE ADVENTURE</span><h3>Your next stay starts here</h3><p>Add a clear title, the neighbourhood, a nightly price, and one bright JPG or PNG photo (up to 2 MB). You can unlist a place anytime, then edit or delete it from this page.</p><Link to="/host/properties/new" className="button button-dark">Add your first stay <ArrowRight size={16} /></Link><details className="host-first-tip"><summary>Quick tips for adding a stay</summary><p>Use a computer's file picker or tap the photo area on your phone. Photos stay within your own secure host folder. Keep the title and neighbourhood clear so guests can find your place.</p></details></div>}
     </section>
+    {deleteTarget && <ConfirmationDialog title="Delete this stay?" message={`“${deleteTarget.title}” will be permanently removed. This can’t be undone.`} confirmLabel="Delete stay" cancelLabel="Keep stay" busy={deleting} onCancel={() => setDeleteTarget(null)} onConfirm={() => void deleteProperty()} />}
   </div>
 }
 
@@ -806,6 +829,7 @@ function AccountPage() {
   const [selectedRole, setSelectedRole] = useState<UserRole>(searchParams.get('role') === 'host' ? 'host' : 'guest')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [name, setName] = useState('')
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loadingBookings, setLoadingBookings] = useState(false)
@@ -815,6 +839,8 @@ function AccountPage() {
   const [editCheckIn, setEditCheckIn] = useState('')
   const [editCheckOut, setEditCheckOut] = useState('')
   const [hostMessages, setHostMessages] = useState<Record<string, string>>({})
+  const [cancelTarget, setCancelTarget] = useState<Booking | null>(null)
+  const [cancelling, setCancelling] = useState(false)
   const today = bookingTodayUtc()
 
   async function loadBookings(quiet = false) {
@@ -861,17 +887,20 @@ function AccountPage() {
   }
 
   async function cancel(booking: Booking) {
-    const propertyName = booking.property?.title ?? 'this property'
-    const confirmation = role === 'host'
-      ? `Cancel ${booking.guest_name}’s booking at ${propertyName}? The guest will see the cancellation in My bookings.`
-      : `Cancel your stay at ${propertyName}?`
-    if (!user || !window.confirm(confirmation)) return
+    if (user) setCancelTarget(booking)
+  }
+
+  async function confirmCancellation() {
+    if (!user || !cancelTarget) return
+    setCancelling(true)
     try {
-      await cancelBooking(booking.id)
+      await cancelBooking(cancelTarget.id)
+      setCancelTarget(null)
       setNotice({ text: role === 'host' ? 'The booking has been cancelled. The guest can see the update in My bookings.' : 'Your booking has been cancelled.', kind: 'success' })
       await loadBookings()
     }
-    catch (e) { setNotice({ text: getErrorMessage(e), kind: 'error' }) }
+    catch (e) { setCancelTarget(null); setNotice({ text: getErrorMessage(e), kind: 'error' }) }
+    finally { setCancelling(false) }
   }
 
   async function decide(booking: Booking, status: 'Confirmed' | 'Declined') {
@@ -890,19 +919,20 @@ function AccountPage() {
     {notice && <Notice kind={notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
     {loadingBookings ? <Loading label="Gathering your bookings…" /> : bookings.length ? <div className="booking-list">{bookings.map(booking => <article className="booking-row" key={booking.id}>
       <div className="booking-property-thumb">{booking.property?.image_url ? <img src={booking.property.image_url} alt="" /> : <div className="photo-placeholder"><span>tk</span></div>}</div>
-      <div className="booking-details"><span className={`status-pill ${booking.status === 'Confirmed' ? 'status-live' : booking.status === 'Pending' ? 'status-pending' : 'status-paused'}`}><span />{booking.status}</span><h3>{booking.property?.title ?? 'A lovely stay'}</h3><span className="muted-line"><MapPin size={13} /> {booking.property?.location}</span>{role === 'host' && <span className="guest-name"><Users size={13} /> Guest: {booking.guest_name}</span>}{booking.status === 'Cancelled' && role === 'host' && <p className="booking-host-message"><strong>Booking update</strong>The guest cancelled this booking. Its dates are available again.</p>}<span className="booking-guest-summary"><Users size={13} /> {booking.adults} {booking.adults === 1 ? 'adult' : 'adults'}{booking.children > 0 && ` · ${booking.children} ${booking.children === 1 ? 'child' : 'children'}`}{booking.infants > 0 && ` · ${booking.infants} ${booking.infants === 1 ? 'infant' : 'infants'}`}{booking.pets > 0 && ` · ${booking.pets} ${booking.pets === 1 ? 'pet' : 'pets'}`}</span>{role === 'guest' && booking.host_message && <p className="booking-host-message"><strong>Message from the owner</strong>{booking.host_message}</p>}</div>
+      <div className="booking-details"><span className={`status-pill ${booking.status === 'Confirmed' ? 'status-live' : booking.status === 'Pending' ? 'status-pending' : 'status-paused'}`}><span />{booking.status}</span><h3>{booking.property?.title ?? 'A lovely stay'}</h3><span className="muted-line"><MapPin size={13} /> {booking.property?.location}</span>{role === 'host' && <span className="guest-name"><Users size={13} /> Guest: {booking.guest_name}</span>}{booking.status === 'Cancelled' && role === 'host' && <p className="booking-host-message"><strong>Booking update</strong>{booking.host_message || 'The guest cancelled this booking. Its dates are available again.'}</p>}<span className="booking-guest-summary"><Users size={13} /> {booking.adults} {booking.adults === 1 ? 'adult' : 'adults'}{booking.children > 0 && ` · ${booking.children} ${booking.children === 1 ? 'child' : 'children'}`}{booking.infants > 0 && ` · ${booking.infants} ${booking.infants === 1 ? 'infant' : 'infants'}`}{booking.pets > 0 && ` · ${booking.pets} ${booking.pets === 1 ? 'pet' : 'pets'}`}</span>{role === 'guest' && booking.host_message && <p className="booking-host-message"><strong>Message from the owner</strong>{booking.host_message}</p>}</div>
       <div className="booking-dates"><span>CHECK IN <strong>{formatBookingDate(booking.check_in)}</strong></span><span>CHECK OUT <strong>{formatBookingDate(booking.check_out)}</strong></span></div>
       <div className="booking-total"><span>TOTAL</span><strong>{formatPrice(booking.total_price)}</strong></div>
       {role === 'guest' && ['Pending', 'Confirmed'].includes(booking.status) && <div className="booking-actions">{booking.status === 'Confirmed' && (editingId === booking.id ? <div className="inline-date-edit"><input aria-label="New check-in" type="date" min={today} value={editCheckIn} onChange={e => setEditCheckIn(e.target.value)} /><input aria-label="New check-out" type="date" min={editCheckIn || today} value={editCheckOut} onChange={e => setEditCheckOut(e.target.value)} /><button className="button button-dark button-small" onClick={() => void changeDates(booking)}>Save</button><button className="text-button" onClick={() => setEditingId(null)}>Cancel</button></div> : <button className="button button-outline button-small" onClick={() => { setEditingId(booking.id); setEditCheckIn(booking.check_in); setEditCheckOut(booking.check_out) }}>Change dates</button>)}<button className="text-button delete-action" onClick={() => void cancel(booking)}>Cancel booking</button></div>}
       {role === 'host' && booking.status === 'Pending' && <div className="booking-actions booking-host-actions"><label className="form-field"><span>MESSAGE TO GUEST (OPTIONAL)</span><textarea rows={2} maxLength={500} value={hostMessages[booking.id] ?? ''} onChange={event => setHostMessages(messages => ({ ...messages, [booking.id]: event.target.value }))} placeholder="Add a note with your decision" /></label><div><button className="button button-dark button-small" disabled={busy} onClick={() => void decide(booking, 'Confirmed')}>Confirm request</button><button className="button button-outline button-small" disabled={busy} onClick={() => void decide(booking, 'Declined')}>Decline</button><button className="text-button delete-action" onClick={() => void cancel(booking)}>Cancel booking</button></div></div>}
       {role === 'host' && booking.status === 'Confirmed' && <div className="booking-actions"><button className="text-button delete-action" onClick={() => void cancel(booking)}>Cancel booking</button></div>}
     </article>)}    </div> : <div className="empty-state bookings-empty"><div className="empty-icon"><CalendarDays size={22} /></div><span className="eyebrow">{role === 'host' ? 'THE GUEST BOOK IS OPEN' : 'YOUR NEXT STORY STARTS HERE'}</span><h3>{role === 'host' ? 'No booking requests yet' : 'Your next getaway is waiting'}</h3><p>{role === 'host' ? 'Keep your places listed so guests can discover them. New booking requests for your properties will appear here for your review.' : 'Search for a place, choose your dates, and send a booking request. The property owner will confirm or decline it here.'}</p>{role === 'guest' && <><Link to="/#stays" className="button button-dark">Explore stays <ArrowRight size={16} /></Link><details className="host-first-tip"><summary>What happens after I book?</summary><p>Your request appears here as Pending while the property owner reviews it. You’ll see their decision and any message on this page. Only confirmed bookings reserve the dates.</p></details></>}</div>}
+    {cancelTarget && <ConfirmationDialog title="Cancel this booking?" message={role === 'host' ? `Cancel ${cancelTarget.guest_name}’s booking at ${cancelTarget.property?.title ?? 'this property'}? The guest will see the update in My bookings.` : `Cancel your stay at ${cancelTarget.property?.title ?? 'this property'}?`} confirmLabel="Cancel booking" cancelLabel="Keep booking" busy={cancelling} onCancel={() => setCancelTarget(null)} onConfirm={() => void confirmCancellation()} />}
   </div>
 
   return <div className="page-wrap auth-page">
     <section className="auth-story"><div className="auth-story-mark"><BrandLockup inverse /></div><div className="auth-story-copy"><span className="eyebrow"><BrandGlyph size={15} /> GOOD TO HAVE YOU</span><h1>Come on in.<br /><em>Stay awhile.</em></h1><p>For finding a little place to land, or sharing one of your own.</p></div><div className="auth-story-bottom"><span>THOUGHTFUL STAYS, WHEREVER YOU’RE HEADED.</span><span><BrandGlyph size={24} inverse /></span></div></section>
     <section className="auth-main"><form className="auth-card" onSubmit={authenticate}>
-      <div className="auth-tabs"><button type="button" className={mode === 'signin' ? 'is-selected' : ''} onClick={() => { setMode('signin'); setNotice(null) }}>Sign in</button><button type="button" className={mode === 'signup' ? 'is-selected' : ''} onClick={() => { setMode('signup'); setNotice(null) }}>Create account</button></div>
+      <div className="auth-tabs"><button type="button" className={mode === 'signin' ? 'is-selected' : ''} onClick={() => { setMode('signin'); setShowPassword(false); setNotice(null) }}>Sign in</button><button type="button" className={mode === 'signup' ? 'is-selected' : ''} onClick={() => { setMode('signup'); setShowPassword(false); setNotice(null) }}>Create account</button></div>
       <div className="auth-heading"><span className="eyebrow">{mode === 'signin' ? 'YOUR LITTLE CORNER OF THE WORLD' : 'LET THE GOOD DAYS BEGIN'}</span><h2>{mode === 'signin' ? 'Welcome back.' : 'Let’s get to know you.'}</h2><p>{mode === 'signin' ? 'Pick up right where you left off.' : 'A couple of details and you’re in.'}</p></div>
       {!configured && <Notice>Connect your Supabase project to enable accounts. Copy <code>.env.example</code> to <code>.env</code>, add your Supabase URL and anon key, then run <code>supabase/schema.sql</code> in the Supabase SQL Editor.</Notice>}
       {notice && <Notice kind={notice.kind} onClose={() => setNotice(null)}>{notice.text}</Notice>}
@@ -911,7 +941,7 @@ function AccountPage() {
         <fieldset className="role-picker"><legend className="field-caption">I’M HERE TO…</legend><div><button type="button" className={selectedRole === 'guest' ? 'role-option selected' : 'role-option'} aria-pressed={selectedRole === 'guest'} onClick={() => setSelectedRole('guest')}><span className="role-option-icon">⌂</span><span><strong>Find a stay</strong><small>I'm a guest</small></span>{selectedRole === 'guest' && <Check size={16} />}</button><button type="button" className={selectedRole === 'host' ? 'role-option selected' : 'role-option'} aria-pressed={selectedRole === 'host'} onClick={() => setSelectedRole('host')}><span className="role-option-icon"><BrandGlyph size={19} /></span><span><strong>Share my place</strong><small>I'm a host</small></span>{selectedRole === 'host' && <Check size={16} />}</button></div></fieldset>
       </>}
       <label className="form-field"><span>EMAIL ADDRESS</span><input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label>
-      <label className="form-field"><span>PASSWORD</span><input required type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'} /></label>
+      <label className="form-field"><span>PASSWORD</span><div className="password-input-wrap"><input required type={showPassword ? 'text' : 'password'} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'} /><button type="button" className="password-visibility-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>
       <button className="button button-dark button-full auth-submit" disabled={busy || !configured}>{busy ? 'One moment…' : mode === 'signin' ? 'Sign in' : 'Create my account'} <ArrowRight size={17} /></button>
       <p className="auth-smallprint">By continuing, you agree to keep things kind and make yourself at home.</p>
     </form></section>
