@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction, type TouchEvent as ReactTouchEvent } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { AirVent, ArrowLeft, ArrowRight, ArrowUpRight, Baby, Bath, BedDouble, Building2, CalendarDays, Car, Check, ChevronDown, Cigarette, ClipboardList, Clock3, Coffee, CookingPot, Dumbbell, DoorOpen, Heart, Home, MapPin, Microwave, Minus, PawPrint, Pencil, Plus, Refrigerator, Search, ShieldCheck, SlidersHorizontal, Sparkles, Sun, TreePine, Tv, Upload, UserRound, Users, WashingMachine, Waves, Wifi, type LucideIcon, X } from 'lucide-react'
+import { AirVent, ArrowLeft, ArrowRight, ArrowUpRight, Baby, Bath, BedDouble, Building2, CalendarDays, Car, Check, ChevronDown, Cigarette, ClipboardList, Clock3, Coffee, CookingPot, Dumbbell, DoorOpen, Heart, Home, MapPin, Microwave, Minus, Pause, PawPrint, Pencil, Play, Plus, Refrigerator, Search, ShieldCheck, SlidersHorizontal, Sparkles, Sun, TreePine, Tv, Upload, UserRound, Users, WashingMachine, Waves, Wifi, type LucideIcon, X } from 'lucide-react'
 import { Layout } from './components/Layout'
 import { BrandGlyph } from './components/BrandGlyph'
 import { BrandLockup } from './components/BrandLockup'
@@ -352,6 +352,9 @@ function PropertyPage() {
   const [similarError, setSimilarError] = useState('')
   const [selectedImage, setSelectedImage] = useState(0)
   const [galleryOpen, setGalleryOpen] = useState(false)
+  const [carouselPaused, setCarouselPaused] = useState(false)
+  const [carouselEngaged, setCarouselEngaged] = useState(false)
+  const [reducedMotion, setReducedMotion] = useState(false)
   const touchStartX = useRef<number | null>(null)
   const [checkIn, setCheckIn] = useState(bookingParams.get('check_in') ?? '')
   const [checkOut, setCheckOut] = useState(bookingParams.get('check_out') ?? '')
@@ -388,6 +391,24 @@ function PropertyPage() {
     window.addEventListener('keydown', handleGalleryKey)
     return () => window.removeEventListener('keydown', handleGalleryKey)
   }, [galleryOpen, property?.id, propertyImages.length])
+
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const updatePreference = () => setReducedMotion(preference.matches)
+    updatePreference()
+    preference.addEventListener('change', updatePreference)
+    return () => preference.removeEventListener('change', updatePreference)
+  }, [])
+
+  useEffect(() => {
+    if (propertyImages.length < 2 || galleryOpen || carouselPaused || carouselEngaged || reducedMotion) return
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setSelectedImage(current => (current + 1) % propertyImages.length)
+      }
+    }, 5000)
+    return () => window.clearInterval(timer)
+  }, [carouselEngaged, carouselPaused, galleryOpen, property?.id, propertyImages.length, reducedMotion])
 
   useEffect(() => {
     if (!property) return
@@ -484,7 +505,7 @@ function PropertyPage() {
 
   return <div className="page-wrap detail-page">
     <div className="detail-breadcrumbs"><Link to="/">Explore stays</Link><span>/</span><span>{property.location}</span></div>
-    <section className={`property-gallery-hero property-gallery-count-${Math.min(5, Math.max(1, propertyImages.length))}`} aria-label={`${property.title} photos`}>
+    <section className={`property-gallery-hero property-gallery-count-${Math.min(5, Math.max(1, propertyImages.length))}`} aria-label={`${property.title} photos`} onMouseEnter={() => setCarouselEngaged(true)} onMouseLeave={() => setCarouselEngaged(false)} onFocusCapture={() => setCarouselEngaged(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCarouselEngaged(false) }}>
       {propertyImages.length ? <>
         <button type="button" className="property-gallery-main" onClick={() => setGalleryOpen(true)} onTouchStart={event => { touchStartX.current = event.touches[0]?.clientX ?? null }} onTouchEnd={finishGallerySwipe} aria-label={`Open photo gallery, photo ${selectedImage + 1} of ${propertyImages.length}`}>
           <img key={selectedImage} src={propertyImages[selectedImage]} alt={`${property.title} — photo ${selectedImage + 1}`} />
@@ -495,6 +516,7 @@ function PropertyPage() {
           <button type="button" onClick={() => moveGallery(-1)} aria-label="Show previous property photo"><ArrowLeft size={16} /></button>
           <span aria-live="polite">{String(selectedImage + 1).padStart(2, '0')} <span>/</span> {String(propertyImages.length).padStart(2, '0')}</span>
           <button type="button" onClick={() => moveGallery(1)} aria-label="Show next property photo"><ArrowRight size={16} /></button>
+          {!reducedMotion && <button type="button" className="gallery-autoplay-toggle" onClick={() => setCarouselPaused(paused => !paused)} aria-label={carouselPaused ? 'Resume automatic photo rotation' : 'Pause automatic photo rotation'} aria-pressed={carouselPaused}>{carouselPaused ? <Play size={13} /> : <Pause size={13} />}</button>}
         </div>}
         <button type="button" className="gallery-view-all" onClick={() => setGalleryOpen(true)}><Building2 size={15} /> View all {propertyImages.length} {propertyImages.length === 1 ? 'photo' : 'photos'}</button>
       </> : <div className="property-gallery-empty"><div className="photo-placeholder photo-placeholder-large"><span>tk</span></div><span>Photos coming soon</span></div>}
