@@ -60,6 +60,8 @@ alter table public.bookings add column if not exists infants integer not null de
 alter table public.bookings add column if not exists pets integer not null default 0;
 alter table public.bookings add column if not exists host_message text not null default '';
 
+-- Existing booking triggers enforce request-time permissions and reject this schema migration.
+drop trigger if exists prepare_booking on public.bookings;
 alter table public.bookings drop constraint if exists bookings_status_check;
 alter table public.bookings drop constraint if exists bookings_status_valid;
 update public.bookings set status = 'Confirmed' where status = 'Active';

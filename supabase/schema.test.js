@@ -18,6 +18,8 @@ describe('Supabase schema contract', () => {
   })
 
   it('enforces user ownership, owner decisions, and confirmed-booking conflict prevention', () => {
+    expect(schema.indexOf('drop trigger if exists prepare_booking on public.bookings'))
+      .toBeLessThan(schema.indexOf("update public.bookings set status = 'Confirmed'"))
     expect(schema).toContain("selected_role not in ('host', 'guest')")
     expect(schema).toContain("new.guest_id <> auth.uid()")
     expect(schema).toContain("public.shortlet_role()) = 'host'")
